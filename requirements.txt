@@ -1,0 +1,5 @@
+playwright>=1.40
+faster-whisper>=1.2.1,<2; python_version >= "3.9"
+# faster-whisper 1.2.1 uses an audio decoding option removed in PyAV 19.
+av>=11,<19; python_version >= "3.9"
+# 语音转文字（可选）：pip install -r requirements-asr.txt

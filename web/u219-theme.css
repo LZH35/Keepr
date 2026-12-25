@@ -1,0 +1,64 @@
+/* Lucian UX/UI Prompt #219 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#219 */
+:root{
+  color-scheme:light;
+  --ux-page:var(--bg);
+  --ux-surface:var(--card);
+  --ux-surface-2:var(--field);
+  --ux-surface-3:var(--line);
+  --ux-ink:var(--text);
+  --ux-ink-2:var(--sub);
+  --ux-ink-3:var(--muted);
+  --ux-line:var(--line);
+  --ux-line-2:color-mix(in srgb,var(--text) 17%,transparent);
+  --ux-accent:var(--accent);
+  --ux-accent-2:var(--blue);
+  --ux-accent-soft:var(--accent-soft);
+  --ux-accent-ink:#fff;
+  --ux-mint:var(--ok);
+  --ux-warn:var(--warn);
+  --ux-danger:var(--err);
+  --ux-glass:var(--card);
+  --ux-glass-line:var(--line);
+  --ux-shadow:rgba(40,30,80,.14);
+  --ux-shadow-strong:rgba(40,30,80,.3);
+  --ux-grad:linear-gradient(120deg,var(--accent),var(--blue) 55%,var(--ok));
+  --ux-ease:cubic-bezier(.2,.8,.2,1);
+  --ux-spring:cubic-bezier(.34,1.45,.64,1);
+}
+html.dark{
+  color-scheme:dark;
+  --ux-page:var(--bg);
+  --ux-surface:var(--card);
+  --ux-surface-2:var(--field);
+  --ux-surface-3:var(--line);
+  --ux-ink:var(--text);
+  --ux-ink-2:var(--sub);
+  --ux-ink-3:var(--muted);
+  --ux-line:var(--line);
+  --ux-line-2:color-mix(in srgb,var(--text) 17%,transparent);
+  --ux-accent:var(--accent);
+  --ux-accent-2:var(--blue);
+  --ux-accent-soft:var(--accent-soft);
+  --ux-accent-ink:#0B0C12;
+  --ux-mint:var(--ok);
+  --ux-warn:var(--warn);
+  --ux-danger:var(--err);
+  --ux-glass:var(--card);
+  --ux-glass-line:var(--line);
+  --ux-shadow:rgba(0,0,0,.45);
+  --ux-shadow-strong:rgba(0,0,0,.72);
+  --ux-grad:linear-gradient(120deg,var(--accent),var(--blue) 55%,var(--ok));
+  --ux-ease:cubic-bezier(.2,.8,.2,1);
+  --ux-spring:cubic-bezier(.34,1.45,.64,1);
+}
+
+/* The existing nav-footer theme button keeps its layout/label; only its icon gets the u219 turn. */
+.u219-themebtn .u219-theme-icon{transition:transform .6s cubic-bezier(.3,1.4,.5,1)}
+html.dark .u219-themebtn .u219-theme-icon{transform:rotate(-90deg)}
+.u219-themebtn:focus-visible{outline:2px solid var(--ux-accent);outline-offset:2px}
+.u219-themebtn[aria-pressed="true"]{color:var(--ux-accent)}
+
+@media (prefers-reduced-motion:reduce){
+  .u219-themebtn .u219-theme-icon{transition:none}
+}
+html.reduce-motion .u219-themebtn .u219-theme-icon{transition:none}

@@ -1,0 +1,108 @@
+
+#page-transcription{
+  --tr-ink:#1d1d1f;--tr-sub:#6e6e73;--tr-line:#e8e8ed;--tr-soft:#f5f5f7;
+  --tr-pink:#ff4f83;--tr-pink-deep:#e63c70;--tr-pink-soft:#ffe9f0;
+  max-width:960px;margin-inline:auto;
+  padding-top:clamp(12px,10vh - 60px,72px);
+}
+#page-transcription .lkHero{align-items:center;margin:0 0 26px;padding:0 6px;gap:20px}
+#page-transcription .lkHead{flex:0 1 auto;padding-block:0}
+#page-transcription .lkPlatform{
+  color:var(--tr-sub);font-size:12.5px;font-weight:500;gap:8px;letter-spacing:.2px;
+}
+#page-transcription .lkPlatform .section-icon{width:16px;height:16px;color:var(--tr-pink);stroke-width:1.9}
+#page-transcription .lkHero h1{
+  font-size:clamp(30px,3.4vw,44px);font-weight:600;line-height:1.2;letter-spacing:-.8px;
+  color:var(--tr-ink);margin:14px 0 10px;
+}
+#page-transcription .lkHero h1 em{font-style:normal;color:var(--tr-pink)}
+#page-transcription .lkHero p{color:var(--tr-sub);font-size:14.5px;line-height:1.6;margin:0}
+#page-transcription .lkArt{width:34%;max-width:300px;transform:none;filter:none;opacity:.96}
+
+/* 卡片：白卡浮在浅灰底 */
+#page-transcription .lkCard{
+  border-radius:22px;background:var(--card);
+  padding:26px 26px 22px;margin-bottom:22px;
+  border:1px solid var(--tr-line);
+  box-shadow:0 1px 2px rgba(0,0,0,.04),0 12px 32px rgba(0,0,0,.06);
+}
+html.dark #page-transcription .lkCard{background:#1e1e24;border-color:#2a2a30;box-shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.4)}
+
+#transcriptionForm{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+
+/* 输入框：纯白、干净、聚焦时一圈粉色 */
+.trComposer{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  background:#fff;padding:16px 18px 14px;border-radius:16px;
+  border:1px solid var(--tr-line);
+  transition:border-color .18s ease,box-shadow .18s ease;
+}
+html.dark .trComposer{background:#16161a;border-color:#2a2a30}
+.trComposer:focus-within{
+  background:#fff;border-color:var(--tr-pink);
+  box-shadow:0 0 0 4px rgba(255,79,131,.12);
+}
+#transcriptionLink{
+  flex-basis:100%;padding:0;resize:none;border:0;background:none;
+  font-size:15px;line-height:1.75;color:var(--tr-ink);outline:none;
+}
+#transcriptionLink::placeholder{color:#a1a1a6}
+.trShortcut{font-size:12px;color:var(--tr-sub)}
+.trComposer #transcriptionStart{
+  margin-left:auto;display:flex;align-items:center;gap:9px;
+  height:40px;padding:0 20px!important;border-radius:999px!important;
+  background:var(--tr-pink)!important;color:#fff!important;
+  font-size:13.5px!important;font-weight:500!important;
+  box-shadow:0 4px 14px rgba(255,79,131,.30)!important;
+  transition:background .2s ease,transform .2s ease,box-shadow .2s ease;
+}
+.trComposer #transcriptionStart:hover:enabled{
+  background:var(--tr-pink-deep)!important;transform:translateY(-1px);
+  box-shadow:0 6px 18px rgba(255,79,131,.38)!important;
+}
+.trComposer #transcriptionStart:active:enabled{transform:scale(.97)}
+.trComposer #transcriptionStart:disabled{opacity:.45!important;cursor:default;transform:none!important;box-shadow:none!important}
+
+/* 选项行：下拉框改成胶囊 */
+#page-transcription .trOpts{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--tr-sub)}
+#page-transcription .trOpts label{font-size:12.5px;color:var(--tr-sub);font-weight:500}
+#page-transcription .trOpts select{
+  width:auto;min-width:0;height:34px;padding:0 30px 0 14px;font-size:13px;
+  border-radius:999px!important;border:1px solid var(--tr-line)!important;
+  background-color:#fff!important;color:var(--tr-ink)!important;
+  appearance:none;-webkit-appearance:none;cursor:pointer;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236e6e73' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>")!important;
+  background-repeat:no-repeat!important;background-position:right 11px center!important;
+  transition:border-color .18s ease,box-shadow .18s ease;
+}
+html.dark #page-transcription .trOpts select{background-color:#1e1e24!important;border-color:#2a2a30!important;color:#f5f5f7!important}
+#page-transcription .trOpts select:hover{border-color:#d0d0d6!important}
+#page-transcription .trOpts select:focus{outline:none;border-color:var(--tr-pink)!important;box-shadow:0 0 0 3px rgba(255,79,131,.12)}
+#page-transcription .trOpts .hint{margin:2px 0 0;flex:1 1 100%;font-size:12px;color:#9a9aa2;line-height:1.55}
+
+/* 进度条 */
+#transcriptionProgress{height:4px;border-radius:999px;background:#f0f0f2}
+
+/* 结果 tab 改成下划线式 */
+.trTabs{display:inline-flex;gap:18px;padding:0;border-radius:0;background:none}
+.trTab{border:0;background:none;padding:6px 0 8px;font-size:13.5px;color:var(--tr-sub);
+  border-radius:0;position:relative;font-weight:500;transition:color .18s ease}
+.trTab:hover{color:var(--tr-ink)}
+.trTab.on{color:var(--tr-ink);font-weight:600;box-shadow:none;background:none}
+.trTab.on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:2px;background:var(--tr-pink)}
+html.dark .trTabs{background:none}
+html.dark .trTab.on{background:none;color:#f5f5f7}
+#transcriptionMeta{font-size:12.5px;color:var(--tr-sub)}
+.trMsg p{background:#f5f5f7;border-radius:14px;padding:9px 14px}
+html.dark .trMsg p{background:#23232a}
+
+/* 结果卡片也换成白卡浮起 */
+#transcriptionResult{border-radius:22px;border:1px solid var(--tr-line);
+  box-shadow:0 1px 2px rgba(0,0,0,.04),0 12px 32px rgba(0,0,0,.06)}
+html.dark #transcriptionResult{background:#1e1e24;border-color:#2a2a30}
+#transcriptionArticle{border-block-color:var(--tr-line)}
+
+/* 结果态收起 hero */
+#page-transcription:has(#transcriptionResult:not([hidden]),#transcriptionProgress.on) .lkArt{max-width:132px}
+
+html.flat .side .nav.on:after,html.flat .side .nav.active:after{display:none!important}

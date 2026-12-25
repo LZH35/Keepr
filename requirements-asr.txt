@@ -1,0 +1,6 @@
+# 语音转文字用（可选组件）。装到项目用的解释器里：
+#   pip install -r requirements-asr.txt
+# 说明：faster-whisper 依赖 PyAV 解码音轨；PyAV 19 改了 API，这里锁 <19 更稳。
+faster-whisper>=1.1
+av>=14,<19
+sherpa-onnx==2.0.4

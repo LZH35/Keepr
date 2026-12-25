@@ -1,0 +1,158 @@
+/* 侧边栏 · Apple 风格（后置引入，优先级压过 html.flat 那组 !important） */
+
+:root{
+  --sa-bg:#fbfbfd;
+  --sa-line:#e8e8ed;
+  --sa-ink:#1d1d1f;
+  --sa-sub:#6e6e73;
+  --sa-soft:#f0f0f3;
+  --sa-pink:#ff4f83;
+  --sa-pink-deep:#e63c70;
+  --sa-shadow:0 1px 2px rgba(0,0,0,.05),0 6px 16px rgba(0,0,0,.07);
+}
+html.dark{
+  --sa-bg:#16161a;
+  --sa-line:#2a2a30;
+  --sa-ink:#f5f5f7;
+  --sa-sub:#9a9aa2;
+  --sa-soft:#23232a;
+  --sa-pink:#ff6b95;
+  --sa-pink-deep:#ff7ba0;
+  --sa-shadow:0 1px 2px rgba(0,0,0,.3),0 8px 20px rgba(0,0,0,.45);
+}
+
+/* ---------- 侧栏壳体 ---------- */
+html:not(.dark) .side,
+html.flat .side{
+  background:var(--sa-bg)!important;
+  border-right:1px solid var(--sa-line)!important;
+  box-shadow:none!important;
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+html.dark .side{background:var(--sa-bg)!important;border-right-color:var(--sa-line)!important}
+
+.side-top{padding:18px 14px 0!important}
+.side-body{padding:10px 12px 14px!important;gap:2px}
+
+/* 品牌 */
+.side .brand{padding-left:4px;gap:10px}
+.side .brand .bi{
+  width:36px!important;height:36px!important;border-radius:11px!important;
+  background:var(--sa-pink)!important;
+  box-shadow:0 4px 12px rgba(255,79,131,.24),inset 0 1px 0 rgba(255,255,255,.35)!important;
+}
+.side .brand .bn{font-size:17px!important;font-weight:600!important;letter-spacing:-.2px!important;color:var(--sa-ink)!important}
+.side .brand .bs{font-size:8.5px!important;color:#9a9aa2!important;letter-spacing:1.4px!important;margin-top:1px}
+.side .nav-toggle{color:var(--sa-sub)}
+.side .nav-toggle:hover{background:var(--sa-soft);color:var(--sa-ink)}
+
+/* 平台切换 */
+.side .platseg{
+  background:var(--sa-soft)!important;border-radius:12px!important;
+  padding:3px!important;border:none!important;box-shadow:none!important;
+}
+.side .pseg{
+  height:32px!important;border-radius:9px!important;
+  font-size:12.5px!important;color:var(--sa-sub)!important;font-weight:500!important;
+  transition:all .2s ease!important;border:none!important;box-shadow:none!important;
+}
+.side .pseg .pico svg{width:18px;height:18px;display:block}
+.side .pseg:hover{color:var(--sa-ink)!important;background:transparent!important}
+.side .pseg.on{
+  background:#fff!important;color:var(--sa-ink)!important;font-weight:600!important;
+  box-shadow:0 1px 4px rgba(0,0,0,.10)!important;
+}
+html.dark .side .pseg.on{background:#2c2c34!important;box-shadow:0 1px 4px rgba(0,0,0,.35)!important}
+
+/* 账号卡片 */
+.side .acct{
+  background:#fff!important;border:1px solid var(--sa-line)!important;
+  border-radius:14px!important;box-shadow:0 1px 2px rgba(0,0,0,.03)!important;
+}
+html.dark .side .acct{background:#1e1e24!important}
+.side .acct .aname{color:var(--sa-ink)!important;font-weight:600!important}
+.side .acct .astate{color:var(--sa-sub)!important}
+.side .amgr{
+  background:#fff!important;border:1px solid var(--sa-line)!important;
+  color:var(--sa-sub)!important;border-radius:999px!important;
+  font-size:11px!important;padding:3px 10px!important;transition:.2s!important;
+}
+.side .amgr:hover{color:var(--sa-pink-deep)!important;border-color:var(--sa-pink)!important}
+
+/* 分组标题 */
+.side .side-lbl{
+  color:#a1a1a6!important;font-size:11px!important;font-weight:500!important;
+  letter-spacing:.5px!important;padding-left:10px!important;margin:0 0 4px!important;
+}
+
+/* ---------- 导航项：默认透明；悬停浅灰；选中白卡浮起 ---------- */
+.side .nav{
+  height:38px!important;border-radius:12px!important;
+  font-size:13.5px!important;font-weight:500!important;
+  color:var(--sa-sub)!important;
+  padding:0 10px!important;gap:10px!important;
+  background:transparent!important;
+  border:1px solid transparent!important;
+  box-shadow:none!important;
+  transition:background .18s ease,color .18s ease,box-shadow .18s ease,border-color .18s ease!important;
+}
+.side .nav svg{width:17px!important;height:17px!important;stroke-width:1.75!important;opacity:.85}
+.side .nav:hover{
+  background:var(--sa-soft)!important;
+  color:var(--sa-ink)!important;
+  border-color:transparent!important;
+  box-shadow:none!important;
+}
+.side .nav:hover svg{opacity:1}
+
+/* 选中：白卡浮在浅灰侧栏上 —— 这是之前被 html.flat 覆盖掉的关键 */
+html.flat .side .nav.on,
+html.flat .side .nav.active,
+.side .nav.on,
+.side .nav.active{
+  background:#ffffff!important;
+  color:var(--sa-ink)!important;
+  font-weight:600!important;
+  border:1px solid transparent!important;
+  box-shadow:var(--sa-shadow)!important;
+}
+html.dark .side .nav.on,
+html.dark .side .nav.active,
+html.flat html.dark .side .nav.on,
+html.flat html.dark .side .nav.active,
+html.dark.flat .side .nav.on,
+html.dark.flat .side .nav.active{
+  background:#1e1e24!important;
+  color:var(--sa-ink)!important;
+  box-shadow:var(--sa-shadow)!important;
+}
+html.flat .side .nav.on:after,
+html.flat .side .nav.active:after{display:none!important}
+
+/* 分隔线 */
+.side .side-sec + .side-sec{margin-top:2px}
+
+/* 底部工具 */
+.side .sys{border-top:1px solid var(--sa-line)!important;padding-top:10px!important;gap:2px!important}
+.side .sys button{
+  border-radius:9px!important;color:var(--sa-sub)!important;font-size:12.5px!important;
+  height:32px!important;padding:0 9px!important;gap:7px!important;
+  background:transparent!important;box-shadow:none!important;
+  border:none!important;transition:.18s ease!important;
+}
+.side .sys button:hover{background:var(--sa-soft)!important;color:var(--sa-ink)!important}
+.side .sys button svg{width:15px!important;height:15px!important}
+.side .ver{color:#a1a1a6!important;font-size:10.5px!important;margin:10px 2px 0!important}
+
+/* 收起态 */
+html.compact .side-top{padding:14px 10px 0!important}
+html.compact .side-body{padding:8px 10px 12px!important}
+html.compact .side .nav{height:40px!important;border-radius:12px!important}
+html.compact .side .pseg{width:100%!important}
+
+/* 移动端毛玻璃 */
+@media (max-width:860px){
+  .side{-webkit-backdrop-filter:saturate(180%) blur(20px)!important;backdrop-filter:saturate(180%) blur(20px)!important}
+  html:not(.dark) .side{background:rgba(251,251,253,.94)!important}
+  .side .side-body{background:var(--sa-bg)!important}
+}
