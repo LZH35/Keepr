@@ -32,7 +32,7 @@ RestartApplications=no
 ; SignedUninstaller=yes
 
 [Languages]
-Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+Name: "chinesesimplified"; MessagesFile: "ChineseSimplified.isl"
 
 [InstallDelete]
 Type: files; Name: "{app}\Keepr.vbs"
