@@ -1,0 +1,20 @@
+name: windows-setup
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Build installer
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File .\packaging\windows\build.ps1 -AppVersion 1.0.3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Keepr-Setup-Windows
+          path: release\Keepr-Setup-1.0.3-x64.exe
+          retention-days: 3
