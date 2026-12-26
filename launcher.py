@@ -310,10 +310,39 @@ def _control(op: str) -> int:
         return 1
 
 
+def _chromium_app_command(url: str) -> list[str] | None:
+    if os.name != "nt":
+        return None
+    candidates = sorted(
+        _BUNDLED_BROWSERS.glob("chromium-*/chrome-win64/chrome.exe"),
+        reverse=True,
+    )
+    chrome = next((path for path in candidates if path.is_file()), None)
+    if chrome is None:
+        return None
+    return [
+        str(chrome),
+        f"--app={url}",
+        f"--user-data-dir={BASE / '.chromium-app'}",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-session-crashed-bubble",
+        "--window-size=1440,960",
+    ]
+
+
 def _open_ui() -> None:
+    url = f"http://127.0.0.1:{ENTRY_PORT}/"
+    command = _chromium_app_command(url)
+    if command:
+        try:
+            subprocess.Popen(command, cwd=str(BASE.parent))
+            return
+        except OSError as exc:
+            _log(f"独立窗口启动失败，改用默认浏览器：{exc!r}")
     try:
         import webbrowser
-        webbrowser.open(f"http://127.0.0.1:{ENTRY_PORT}/")
+        webbrowser.open(url)
     except Exception as exc:  # noqa: BLE001
         _log(f"打开浏览器失败：{exc!r}")
 

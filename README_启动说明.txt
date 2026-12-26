@@ -3,8 +3,8 @@ Keepr · 项目源码
 打包日期：2026-12-24
 
 启动方式：
-  python launcher.py
-  然后用浏览器打开 http://127.0.0.1:8766
+  python launcher.py --open
+  Windows 安装版会打开独立应用窗口；开发运行也可用浏览器打开 http://127.0.0.1:8766
 
 安装依赖：
   pip install -r requirements.txt
@@ -19,4 +19,4 @@ Keepr · 项目源码
      live_follow_cache.json、radar.json、.launcher_state.json、logs/、img_cache/、
      .venv/ 和 __pycache__/。
   4. 首次运行时会在当前用户的「视频」目录下使用默认下载目录，也可以稍后在界面里改。
-  5. 主播专属设置保存在浏览器的本地存储里；如需保留原机器上的这些设置，请使用原机或原浏览器。
+  5. 主播专属设置保存在当前界面的本地存储里；独立窗口使用单独的 Chromium 配置，不会自动迁移原浏览器里的设置。
