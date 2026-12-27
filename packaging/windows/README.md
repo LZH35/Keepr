@@ -1,6 +1,6 @@
 # Keepr Windows 安装包构建说明
 
-目标产物：`release/Keepr-Setup-1.0.4-x64.exe`
+目标产物：`release/Keepr-Setup-1.0.5-x64.exe`
 
 安装包自带 Python 运行时、依赖、FFmpeg、Playwright Chromium；安装到当前用户目录，不需要管理员权限，不需要用户另外装 Python / Node / FFmpeg。
 
@@ -28,21 +28,21 @@ winget install --id JRSoftware.InnoSetup -e --accept-source-agreements --accept-
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\packaging\windows\build.ps1 `
-  -AppVersion 1.0.4 `
+  -AppVersion 1.0.5 `
   -WithASRModels
 ```
 
 输出：
 
 ```text
-release\Keepr-Setup-1.0.4-x64.exe
+release\Keepr-Setup-1.0.5-x64.exe
 ```
 
 常用参数：
 
 | 参数 | 作用 |
 | --- | --- |
-| `-AppVersion 1.0.4` | 安装包版本号 |
+| `-AppVersion 1.0.5` | 安装包版本号 |
 | `-WithASRModels` | 把语音识别所需的 X-ASR、标点模型、Whisper 模型也打进安装包，实现完全离线 |
 | `-WhisperModel small` | 指定更小的 Whisper 模型；默认 `large-v3-turbo` |
 | `-NoInstaller` | 只生成 `dist\Keepr` 暂存目录，不调用 Inno Setup |
@@ -67,7 +67,7 @@ powershell -ExecutionPolicy Bypass -File .\packaging\windows\build.ps1
 5. 下载 ASR 模型（可选）
 6. 只复制运行需要的白名单文件到 `dist\Keepr\app`，并检查绝不能打包的隐私文件是否误入
 7. 复制运行库、Chromium、启动器；调用 Inno Setup 编译安装包
-8. 输出 `release\Keepr-Setup-1.0.4-x64.exe`
+8. 输出 `release\Keepr-Setup-1.0.5-x64.exe`
 
 最终目录结构：
 
@@ -95,6 +95,7 @@ dist\Keepr\
 - 默认安装到 `%LOCALAPPDATA%\Programs\Keepr`（每用户安装，不需要管理员权限）
 - 安装后创建开始菜单和桌面快捷方式
 - 安装完成页可勾选「启动 Keepr」
+- 覆盖安装前会关闭安装目录中仍在运行的 Keepr 进程，再替换程序文件
 - 会自动创建卸载程序
 - `-WithASRModels` 时，语音识别模型也随安装包安装，首次使用不再下载
 - 不打包你的登录 Cookie、关注列表、下载目录设置、日志、缓存、历史录制记录
@@ -108,7 +109,7 @@ dist\Keepr\
 
 1. 把整个仓库（包含 `bin\ffmpeg.exe`）放在 Windows 构建机，执行上面的构建命令
 2. 另起一台/一块没有 Python、Node、FFmpeg 的 Windows 10/11 x64 虚拟机
-3. 双击 `release\Keepr-Setup-1.0.4-x64.exe`
+3. 双击 `release\Keepr-Setup-1.0.5-x64.exe`
    - 不需要安装 Python 或勾选 PATH
    - 安装到当前用户目录时不需要管理员权限
 4. 双击桌面 `Keepr`
@@ -124,7 +125,7 @@ dist\Keepr\
 无窗口静默安装（可选）：
 
 ```powershell
-.\Keepr-Setup-1.0.4-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+.\Keepr-Setup-1.0.5-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 ```
 
 ## 6. 可选：代码签名
@@ -134,7 +135,7 @@ dist\Keepr\
 ```powershell
 signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 ^
   /f C:\path\cert.pfx /p 证书密码 ^
-  release\Keepr-Setup-1.0.4-x64.exe
+  release\Keepr-Setup-1.0.5-x64.exe
 ```
 
 若使用 `signtool` 的 Inno Setup 自动签名，在 `installer.iss` 里打开 `SignTool=signtool` 和 `SignedUninstaller=yes` 两行，并配置 Inno Setup 的 `Tools > Sign Tools`。
@@ -156,11 +157,11 @@ jobs:
       - name: Build installer
         shell: powershell
         run: |
-          powershell -ExecutionPolicy Bypass -File .\packaging\windows\build.ps1 -AppVersion 1.0.4 -WithASRModels
+          powershell -ExecutionPolicy Bypass -File .\packaging\windows\build.ps1 -AppVersion 1.0.5 -WithASRModels
       - uses: actions/upload-artifact@v4
         with:
           name: Keepr-Setup-Windows
-          path: release\Keepr-Setup-1.0.4-x64.exe
+          path: release\Keepr-Setup-1.0.5-x64.exe
 ```
 
 触发 `workflow_dispatch` 后，从 artifact 下载安装包。

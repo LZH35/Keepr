@@ -1,7 +1,7 @@
 ; Inno Setup 6 installer for Keepr (Windows x64, per-user, no admin needed).
-; Build:  ISCC.exe /DAppVersion=1.0.4 installer.iss
+; Build:  ISCC.exe /DAppVersion=1.0.5 installer.iss
 #ifndef AppVersion
-  #define AppVersion "1.0.4"
+  #define AppVersion "1.0.5"
 #endif
 
 #define MyAppName "Keepr"
@@ -25,7 +25,7 @@ WizardStyle=modern
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-CloseApplications=yes
+CloseApplications=force
 RestartApplications=no
 ; Uncomment when using a code-signing certificate:
 ; SignTool=signtool
@@ -39,6 +39,24 @@ Type: files; Name: "{app}\Keepr.vbs"
 
 [Files]
 Source: "..\..\dist\Keepr\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "stop-keepr.ps1"; DestDir: "{tmp}"; Flags: dontcopy
+
+[Code]
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+  Parameters: String;
+begin
+  ExtractTemporaryFile('stop-keepr.ps1');
+  Parameters := '-NoProfile -ExecutionPolicy Bypass -File "' +
+    ExpandConstant('{tmp}\stop-keepr.ps1') + '" -AppDir "' +
+    ExpandConstant('{app}') + '"';
+  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+    Parameters, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+    Result := '无法启动 Keepr 进程清理工具，请重新运行安装程序。'
+  else if ResultCode <> 0 then
+    Result := '旧版 Keepr 仍在运行。请关闭 Keepr 后重试，或重新启动电脑后再安装。';
+end;
 
 [Icons]
 Name: "{autoprograms}\Keepr"; Filename: "{app}\runtime\pythonw.exe"; Parameters: """{app}\app\launcher.py"" --open"; WorkingDir: "{app}"; IconFilename: "{app}\icon.ico"; Comment: "Keepr 本地下载与直播录制"

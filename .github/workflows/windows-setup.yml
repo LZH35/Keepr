@@ -12,9 +12,37 @@ jobs:
         run: choco install innosetup -y --no-progress
       - name: Build installer
         shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File .\packaging\windows\build.ps1 -AppVersion 1.0.4
+        run: powershell -ExecutionPolicy Bypass -File .\packaging\windows\build.ps1 -AppVersion 1.0.5
+      - name: Test fresh install and running-app upgrade
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          $installer = (Resolve-Path ".\release\Keepr-Setup-1.0.5-x64.exe").Path
+          $appDir = Join-Path $env:LOCALAPPDATA "Programs\Keepr"
+          & $installer /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+          if ($LASTEXITCODE -ne 0) { throw "Fresh install failed: $LASTEXITCODE" }
+          $pythonw = Join-Path $appDir "runtime\pythonw.exe"
+          $launcher = Join-Path $appDir "app\launcher.py"
+          Start-Process -FilePath $pythonw -ArgumentList ('"{0}"' -f $launcher) -WorkingDirectory $appDir
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 60; $i++) {
+              try {
+                $ping = Invoke-RestMethod -Uri "http://127.0.0.1:8766/api/ping" -TimeoutSec 2
+                if ($ping.app -eq "dydl-downloader") { $ready = $true; break }
+              } catch {}
+              Start-Sleep -Seconds 1
+            }
+            if (-not $ready) { throw "Installed app did not become ready" }
+            & $installer /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+            if ($LASTEXITCODE -ne 0) { throw "Running-app upgrade failed: $LASTEXITCODE" }
+            if (-not (Test-Path (Join-Path $appDir "runtime\libcrypto-3.dll"))) { throw "Runtime DLL missing after upgrade" }
+            Write-Host "Fresh install and running-app upgrade passed."
+          } finally {
+            & powershell -NoProfile -ExecutionPolicy Bypass -File .\packaging\windows\stop-keepr.ps1 -AppDir $appDir
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: Keepr-Setup-Windows
-          path: release\Keepr-Setup-1.0.4-x64.exe
+          path: release\Keepr-Setup-1.0.5-x64.exe
           retention-days: 3
