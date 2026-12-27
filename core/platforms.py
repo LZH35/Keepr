@@ -1224,6 +1224,8 @@ def _open_chromium(size: tuple[int, int], start_url: str, proxy: str = "",
             # 固定配置目录：每次都是「同一台设备」，登录态也能留下来
             Path(profile_dir).mkdir(parents=True, exist_ok=True)
             kw["user_data_dir"] = str(profile_dir)
+            kw["user_agent"] = UA
+            kw["viewport"] = {"width": size[0], "height": size[1]}
             if proxy:
                 kw["proxy"] = {"server": proxy}
             ctx = pw.chromium.launch_persistent_context(**kw)

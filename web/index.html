@@ -854,9 +854,11 @@ body:has(.blog-modal[style*="flex"]) #askWrap{z-index:150}
 
 /* ---------- 提交任务弹层 ---------- */
 .ptmask{position:fixed;inset:0;background:rgba(15,20,25,.38);z-index:200}
-.ptpanel{position:fixed;top:0;right:0;bottom:0;width:440px;max-width:100vw;background:#fff;z-index:201;
-  display:flex;flex-direction:column;box-shadow:-14px 0 40px rgba(0,0,0,.18);animation:ptin .2s ease}
-@keyframes ptin{from{transform:translateX(24px);opacity:.6}to{transform:none;opacity:1}}
+.ptpanel{position:fixed;top:50%;left:50%;width:520px;max-width:calc(100vw - 32px);
+  max-height:calc(100vh - 64px);max-height:calc(100dvh - 64px);background:#fff;z-index:201;
+  display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-radius:16px;
+  box-shadow:0 24px 70px rgba(15,20,25,.24);transform:translate(-50%,-50%);animation:ptin .2s ease}
+@keyframes ptin{from{transform:translate(-50%,calc(-50% + 12px));opacity:.6}to{transform:translate(-50%,-50%);opacity:1}}
 .pthd{padding:18px 20px 14px;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;gap:10px}
 .pthd .t{font-size:16px;font-weight:600;line-height:1.4}
 .pthd .t b{font-weight:700}
@@ -864,7 +866,7 @@ body:has(.blog-modal[style*="flex"]) #askWrap{z-index:150}
 .pthd .x{margin-left:auto;background:none;border:0;font-size:22px;color:#9ca3af;cursor:pointer;
   line-height:1;padding:0 2px;font-weight:300}
 .pthd .x:hover{color:var(--text)}
-.ptbody{flex:1;overflow:auto;padding:16px 20px}
+.ptbody{flex:1;min-height:0;overflow:auto;padding:16px 20px}
 .ptsec{margin-bottom:22px}
 .ptsec h4{font-size:13px;font-weight:600;color:var(--text);margin:0 0 8px}
 .ptopt{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13.5px;color:var(--text);cursor:pointer}
@@ -1805,6 +1807,17 @@ html.dark .rdmenu button:hover{background:#2a2c35}
   background:rgba(0,0,0,.6);color:#fff;font-size:9px;display:flex;align-items:center;justify-content:center}
 .jw .st.error{background:#dc2626}.jw .st.done{background:#16a34a}.jw .st.skipped{background:#9ca3af}
 .jw .tt{display:none}
+#jobWorkHover{position:fixed;z-index:180;width:720px;max-width:calc(100vw - 24px);overflow:hidden;
+  background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 64px rgba(15,20,25,.3)}
+#jobWorkHover .jwh-media{position:relative;width:100%;height:min(70vh,700px);min-height:220px;background:#101116;display:flex;align-items:center;justify-content:center}
+#jobWorkHover .jwh-media img,#jobWorkHover .jwh-media video{width:100%;height:100%;object-fit:contain;display:block}
+#jobWorkHover .jwh-cap{display:flex;align-items:center;gap:8px;padding:10px 12px;font-size:12px;color:var(--sub)}
+#jobWorkHover .jwh-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+#jobWorkHover .jwh-open{flex:none;color:var(--accent);text-decoration:none}
+#jobWorkHover .jwh-nav{position:absolute;left:0;right:0;bottom:12px;display:flex;align-items:center;justify-content:center;gap:10px}
+#jobWorkHover .jwh-nav button,#jobWorkHover .jwh-count{border:0;border-radius:99px;background:rgba(15,20,25,.68);color:#fff;padding:5px 10px;font-size:12px}
+#jobWorkHover .jwh-nav button{cursor:pointer}
+#jobWorkHover .jwh-empty{color:#d1d5db;font-size:13px;padding:24px;text-align:center}
 .jrempty{padding:36px 16px;text-align:center;color:#9aa0ad;font-size:13px;line-height:1.9}
 .jbulk{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:130;display:flex;
   align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;
@@ -2552,40 +2565,30 @@ html.reduce-motion *,html.reduce-motion *::before,html.reduce-motion *::after{an
   font-size:13px;font-weight:500;text-align:left;transition:background .15s,color .15s}
 #acctPop.logged .apout:hover{color:var(--accent);background:var(--accent-soft);text-decoration:none}
 
-/* ---------- 项目内扫码登录弹窗 ---------- */
-#qrModal{position:fixed;inset:0;z-index:220;display:flex;align-items:center;justify-content:center;padding:18px;
-  background:rgba(20,17,35,.45);backdrop-filter:blur(3px);opacity:0;visibility:hidden;transition:opacity .15s}
-#qrModal.on{opacity:1;visibility:visible}
-#qrModal [hidden]{display:none!important}
-.qrbox{position:relative;width:min(326px,calc(100vw - 32px));padding:25px 24px 20px;border-radius:22px;
-  background:linear-gradient(155deg,var(--card),color-mix(in srgb,var(--card) 92%,var(--accent) 5%));
-  border:1px solid color-mix(in srgb,var(--line) 80%,var(--accent) 20%);
-  box-shadow:0 30px 80px rgba(18,14,40,.32),0 4px 14px rgba(18,14,40,.12);text-align:center;
-  transform:translateY(10px) scale(.97);transition:transform .18s}
-#qrModal.on .qrbox{transform:none}
-.qrtitle{font-size:19px;font-weight:700;letter-spacing:.4px;color:var(--text);margin:0 0 17px}
-.qrphoto{width:216px;height:216px;margin:0 auto;border-radius:18px;background:#fff;padding:12px;
-  display:flex;align-items:center;justify-content:center;
-  box-shadow:0 4px 20px rgba(20,18,40,.1),inset 0 0 0 1px var(--line)}
-.qrphoto img{width:100%;height:100%;display:block;object-fit:contain;border-radius:8px}
-.qrphoto.is-scanned::after{content:"✓";color:#1aa772;font-size:66px;line-height:1;font-weight:600}
-.qrphoto.is-scanned{border:1px solid color-mix(in srgb,#1aa772 28%,var(--line));background:color-mix(in srgb,#1aa772 8%,#fff)}
-.qrspin{display:block;width:28px;height:28px;border-radius:50%;
-  border:3px solid color-mix(in srgb,var(--accent) 28%,transparent);border-top-color:var(--accent);
-  animation:qrspin .9s linear infinite}
-@keyframes qrspin{to{transform:rotate(360deg)}}
-.qrhint{min-height:20px;margin:15px 0 0;font-size:13px;line-height:1.5;color:var(--sub);overflow-wrap:anywhere}
-.qrhint.ok{color:#0b8e61;font-weight:600}
-html.dark .qrhint.ok{color:#7adfb0}
-.qrhint.err{color:var(--err)}
-.qrclose{position:absolute;right:13px;top:13px;width:28px;height:28px;border:0;border-radius:50%;background:transparent;
-  color:var(--muted);font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
-.qrclose:hover{background:var(--field);color:var(--text)}
-.qrretry{margin-top:12px;height:34px;padding:0 14px;border:1px solid var(--line);border-radius:9px;
-  background:var(--field);color:var(--text);font-size:12.5px;cursor:pointer}
-.qrretry:hover{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
-.qrfoot{margin-top:12px;font-size:12px;color:var(--muted);line-height:1.5}
-@media (prefers-reduced-motion:reduce){.qrbox{transition:none}}
+/* ---------- 右侧内容区：抖音官方登录浏览器 ---------- */
+#qrBrowser{position:fixed;z-index:25;display:none;min-width:0;overflow:hidden;border:1px solid var(--line);
+  border-radius:18px;background:var(--card);box-shadow:0 3px 12px rgba(38,26,68,.035)}
+#qrBrowser.on{display:flex;flex-direction:column}
+#qrBrowser [hidden]{display:none!important}
+.qrweb-bar{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line);flex:none}
+.qrweb-title{font-size:15px;font-weight:700;white-space:nowrap}
+.qrweb-url{flex:1;min-width:0;padding:6px 10px;border-radius:8px;background:var(--field);color:var(--sub);
+  font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qrweb-actions{display:flex;gap:7px;flex:none}
+.qrweb-actions button{padding:6px 11px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);font-size:12px}
+.qrweb-actions button:hover{background:var(--field)}
+.qrweb-view{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--card);outline:none;padding:5% 7%}
+.qrweb-view:focus-visible{box-shadow:inset 0 0 0 2px var(--accent)}
+#qrWebImg{display:block;width:100%;height:100%;object-fit:contain;border-radius:16px;user-select:none;-webkit-user-drag:none}
+.qrweb-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;background:var(--card);color:var(--sub);font-size:13px}
+.qrweb-spin{width:24px;height:24px;border-radius:50%;border:3px solid color-mix(in srgb,var(--accent) 25%,transparent);
+  border-top-color:var(--accent);animation:qrwebspin .9s linear infinite}
+@keyframes qrwebspin{to{transform:rotate(360deg)}}
+.qrweb-foot{display:flex;align-items:center;gap:8px;min-height:38px;padding:8px 14px;border-top:1px solid var(--line);color:var(--sub);font-size:12px;flex:none}
+.qrweb-foot.ok{color:var(--ok)}
+.qrweb-foot.err{color:var(--err)}
+@media (max-width:600px){.qrweb-url{display:none}.qrweb-bar{gap:7px}.qrweb-title{font-size:14px}.qrweb-actions{margin-left:auto}}
+@media (prefers-reduced-motion:reduce){.qrweb-spin{animation:none}}
 
 /* 已移除：旧的登录 Cookie 卡，以及未登录账号弹层里的 Cookie/更多设置/退出登录 */
 #cookieCard{display:none!important}
@@ -2616,7 +2619,6 @@ html.flat body :is(.pfbtn.primary,.jbtn.primary,.ptft button.go,.pfbulk .pfsub,.
 html.flat .step{background:var(--accent-soft)!important;color:var(--accent)!important;box-shadow:none!important}
 html.flat .lhsum-mark{background:var(--field)!important}
 html.flat #acctPop.logged{background:var(--card)!important;box-shadow:0 12px 32px rgba(0,0,0,.35)!important}
-html.flat .qrbox{background:var(--card)!important}
 html.flat .pf[data-pf].on{background:var(--accent-soft)!important;color:var(--accent)!important;box-shadow:none!important}
 html.flat .bar>i,html.flat .jprog i.run,html.flat .blog-progress i,html.flat #transcriptionProgress i{background:var(--primary)!important}
 html.flat .lvthumb,html.flat .thumbbox,html.flat .liveprev{background:var(--field)!important}
@@ -3789,6 +3791,75 @@ html.dark .dyprof-sex{background:#3a222b!important;color:#ff8aa2!important}
 #acctPop:not(.logged) .aprow{display:flex!important}
 #acctPop:not(.logged) .aprow{margin-top:10px}
 </style>
+<style id="neutralPrimaryButtonTheme">
+html body #acctPop:not(.logged) #apQR,
+html body #page-live #btnLiveStart{
+  background:#161823!important;border:1px solid #161823!important;color:#fff!important;
+  box-shadow:0 4px 12px rgba(22,24,35,.18)!important}
+html body #acctPop:not(.logged) #apQR::before,
+html body #page-live #btnLiveStart::before{display:none!important}
+html body #acctPop:not(.logged) #apQR:hover:enabled,
+html body #page-live #btnLiveStart:hover:enabled{
+  background:#252735!important;border-color:#252735!important;box-shadow:0 6px 16px rgba(22,24,35,.24)!important}
+</style>
+<style id="followCountLiveRefresh">
+#page-people .pfcountbtn{border:0;background:none;padding:1px 5px;margin:0 -3px;font:inherit;color:inherit;cursor:pointer;border-radius:6px}
+#page-people .pfcountbtn:hover{color:var(--accent);background:var(--accent-soft);text-decoration:underline}
+#page-people .pfcountbtn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+</style>
+<style id="jobWorkLocationButton">
+#jobWorkHover .jwh-loc{flex:none;border:0;border-radius:6px;padding:2px 5px;background:none;color:var(--sub);font:inherit;cursor:pointer}
+#jobWorkHover .jwh-loc:hover{color:var(--accent);background:var(--accent-soft);text-decoration:underline}
+</style>
+<style id="jobWorkLivePhotoHover">
+#jobWorkHover .liveshot{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;overflow:hidden}
+#jobWorkHover .livev{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:transparent;
+  transition:opacity .18s;pointer-events:none}
+#jobWorkHover .liveshot.paused .livev{opacity:0}
+#jobWorkHover .livetag{position:absolute;left:10px;bottom:10px;height:24px;padding:0 10px;border:0;border-radius:999px;
+  background:rgba(0,0,0,.55);color:#fff;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:4px;
+  -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+#jobWorkHover .livetag:hover{background:rgba(0,0,0,.72)}
+#jobWorkHover .livetag:before{content:"◉";font-size:10px;color:#67e8f9}
+</style>
+<style id="jobWorksShowAllToggle">
+.jdworks-wrap{min-width:0}
+.jdworksfoot{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:8px;color:var(--sub);font-size:12px}
+.jdworksfoot .jbtn{padding:4px 9px;font-size:12px}
+</style>
+<style id="newWorksPreviewDialog">
+#page-people .pfpill.pfnewbtn{cursor:pointer;font-family:inherit}
+#page-people .pfpill.pfnewbtn:hover{background:#fbe5ea;border-color:#f0bfca;text-decoration:underline}
+#newWorksModal{position:fixed;inset:0;z-index:230}
+#newWorksModal .nwmask{position:absolute;inset:0;background:rgba(15,20,25,.46);backdrop-filter:blur(4px)}
+#newWorksModal .nwpanel{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(780px,calc(100vw - 32px));
+  max-height:min(86vh,860px);display:flex;flex-direction:column;overflow:hidden;background:var(--card);
+  border:1px solid var(--line);border-radius:18px;box-shadow:0 24px 70px rgba(15,20,25,.3)}
+#newWorksModal .nwhd{display:flex;align-items:flex-start;gap:12px;padding:17px 20px 13px;border-bottom:1px solid var(--line)}
+#newWorksModal .nwt{font-size:16px;font-weight:700}
+#newWorksModal .nws{font-size:12.5px;color:var(--sub);margin-top:3px}
+#newWorksModal .nwclose{margin-left:auto;border:0;background:none;font-size:24px;line-height:1;color:var(--sub);cursor:pointer;padding:0 2px}
+#newWorksModal .nwbody{overflow:auto;padding:16px 18px}
+#newWorksModal .nwgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:14px}
+#newWorksModal .nwcard{display:block;text-decoration:none;color:var(--text);border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+#newWorksModal .nwcard:hover{border-color:var(--accent);box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 15%,transparent)}
+#newWorksModal .nwcover{position:relative;aspect-ratio:3/4;background:#e9edf2;overflow:hidden}
+#newWorksModal .nwcover img{width:100%;height:100%;object-fit:cover;display:block}
+#newWorksModal .nwkind{position:absolute;left:7px;top:7px;border-radius:999px;background:rgba(15,20,25,.65);color:#fff;font-size:11px;padding:2px 7px}
+#newWorksModal .nwdesc{font-size:12.5px;line-height:1.55;padding:7px 9px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#newWorksModal .nwmeta{font-size:11.5px;color:var(--sub);padding:4px 9px 9px}
+#newWorksModal .nwfoot{font-size:12px;color:var(--sub);padding:13px 2px 0}
+#newWorksModal .nwfoot a{color:var(--accent)}
+#newWorksModal .nwempty{padding:34px 10px;text-align:center;color:var(--sub);font-size:13px}
+</style>
+<style id="jobCenterRealAvatars">
+.jrow .javawrap{position:relative;display:block;width:38px;height:38px;flex:none;border-radius:12px;overflow:hidden}
+.jrow .javawrap .javatar{position:absolute;inset:0;width:100%!important;height:100%!important}
+.jrow .javawrap .javaimg{display:block;object-fit:cover;background:#e8edf2;z-index:1}
+</style>
+<style id="liveLibraryRealAvatars">
+#liveLibCard img.lvava{object-fit:cover;display:block;padding:0;background:#e9edf2}
+</style>
 </head>
 <body>
 <div class="app">
@@ -4442,7 +4513,7 @@ html.dark .dyprof-sex{background:#3a222b!important;color:#ff8aa2!important}
     <button class="jbtn danger" id="jBulkDel">删除记录</button>
   </div>
 
-  <div class="jhint">重启服务会清空任务记录，已保存的文件不受影响。</div>
+  <div class="jhint">最近 60 条任务记录已保存在本机，刷新或重启服务后仍可查看。</div>
 </div>
 
 <!-- ============ 收藏与喜欢 ============ -->
@@ -6171,7 +6242,7 @@ function accPopEl() {
 
   const close = () => el.classList.remove('on');
 
-  // 扫码：打开项目内二维码弹窗（后台无窗口浏览器只负责取码和轮询登录态）
+  // 扫码：在右侧内容区显示抖音官方登录页。
   $('#apQR').onclick = () => { qrStartFlow(); };
   $('#apQR').addEventListener('pointerenter', () => {
     if (ACC.me && !ACC.me.logged_in) prewarmQR();
@@ -6221,6 +6292,16 @@ function accPopEl() {
       showCookieState({ logged_in: false });
       $('#apMsg').innerHTML = '<span class="hint">已退出登录</span>';
       ACC.me = { logged_in: false };
+      PF.data = { logged_in: false, users: [], gone: [], ts: 0 };
+      PF.sel.clear();
+      clearTimeout(PF.recheck);
+      pfDraw();
+      followRows = [];
+      followLoaded = true;
+      clearTimeout(followPollTimer);
+      renderFollow({ logged_in: false, items: [] });
+      liveRenderSig = '';
+      renderLive();
       accRender();
       prewarmQR();
       accLoad(true);
@@ -6264,6 +6345,7 @@ function accPopToggle(btn) {
 
 (function accInit() {
   const mgr = $('#sideAcctMgr');
+  if (mgr) mgr.addEventListener('pointerenter', prewarmQR);
   if (mgr) mgr.onclick = (e) => {
     e.stopPropagation();
     // 小红书的登录入口在「账号」页（扫码 / Cookie），不弹抖音那个弹层
@@ -6611,194 +6693,227 @@ $('#btnDyExitBack').onclick = () => setDyExit(false, '#btnDyExitBack');
 refreshDyExit();
 setInterval(refreshDyExit, 15000);
 
-// ---------- 扫码登录（项目内二维码弹窗） ----------
+// ---------- 右侧内容区：抖音官方登录浏览器 ----------
 let qrTimer = null;
-let qrWarmBusy = false;
+let qrFrameTimer = null;
 let qrStartBusy = false;
 let qrPollSeq = 0;
+let qrFrameBusy = false;
+let qrFrameUrl = '';
+let qrLastFrameAt = 0;
+let qrPrewarmBusy = false;
 
-async function prewarmQR() {
-  // 提前在后台准备二维码，点「扫码登录」后马上能显示；无窗口，不打扰当前页面。
-  if (qrWarmBusy) return;
-  qrWarmBusy = true;
-  try { await post('/api/qrstart', {prewarm: true}); } catch (e) { /* 点击扫码时再重试 */ }
-  qrWarmBusy = false;
+function prewarmQR() {
+  if (qrPrewarmBusy || qrStartBusy || (ACC.me && ACC.me.logged_in)) return;
+  if (document.getElementById('qrBrowser')?.classList.contains('on')) return;
+  qrPrewarmBusy = true;
+  post('/api/qrstart', {prewarm: true}).catch(() => {}).finally(() => { qrPrewarmBusy = false; });
 }
 
-function qrEnsureModal() {
-  let m = document.getElementById('qrModal');
-  if (m) return m;
-  m = document.createElement('div');
-  m.id = 'qrModal';
-  m.setAttribute('aria-hidden', 'true');
-  m.innerHTML = `<div class="qrbox" role="dialog" aria-modal="true" aria-labelledby="qrTitle">
-    <button type="button" class="qrclose" id="qrClose" aria-label="关闭">×</button>
-    <div class="qrtitle" id="qrTitle">抖音扫码登录</div>
-    <div class="qrphoto" id="qrPhoto"><span class="qrspin" id="qrSpin"></span><img id="qrImg" alt="抖音登录二维码" hidden></div>
-    <div class="qrhint" id="qrHint">正在获取二维码…</div>
-    <button type="button" class="qrretry" id="qrRetry" hidden>重新获取二维码</button>
-  </div>`;
-  document.body.appendChild(m);
-  document.getElementById('qrClose').onclick = qrCloseModal;
-  document.getElementById('qrRetry').onclick = qrStartFlow;
-  m.addEventListener('mousedown', e => { if (e.target === m) qrCloseModal(); });
-  document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && m.classList.contains('on')) qrCloseModal();
+function qrPlaceBrowser() {
+  const box = document.getElementById('qrBrowser');
+  const host = document.querySelector('main.wrap');
+  if (!box || !host) return;
+  const r = host.getBoundingClientRect();
+  box.style.left = Math.max(12, r.left + 12) + 'px';
+  box.style.width = Math.max(280, r.width - 24) + 'px';
+  box.style.top = (innerWidth <= 860 ? 76 : 20) + 'px';
+  box.style.bottom = '20px';
+  qrClipBrowserImage();
+}
+
+function qrClipBrowserImage() {
+  const img = document.getElementById('qrWebImg');
+  if (!img || !img.naturalWidth || !img.naturalHeight || img.hidden) {
+    if (img) img.style.clipPath = '';
+    return;
+  }
+  const r = img.getBoundingClientRect();
+  const scale = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+  const x = (r.width - img.naturalWidth * scale) / 2;
+  const y = (r.height - img.naturalHeight * scale) / 2;
+  img.style.clipPath = `inset(${y}px ${x}px round 16px)`;
+}
+
+function qrSetFoot(text, cls = '') {
+  const foot = document.getElementById('qrWebFoot');
+  if (!foot) return;
+  foot.className = 'qrweb-foot' + (cls ? ' ' + cls : '');
+  foot.textContent = text || '';
+}
+
+function qrBrowserPoint(e) {
+  const img = document.getElementById('qrWebImg');
+  if (!img || !img.naturalWidth || !img.naturalHeight) return null;
+  const r = img.getBoundingClientRect();
+  const scale = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
+  const w = img.naturalWidth * scale, h = img.naturalHeight * scale;
+  const ox = r.left + (r.width - w) / 2, oy = r.top + (r.height - h) / 2;
+  return {x: (e.clientX - ox) / scale, y: (e.clientY - oy) / scale};
+}
+
+function qrSendInput(data) {
+  post('/api/qrweb/input', data).catch(() => {});
+}
+
+function qrEnsureBrowser() {
+  let box = document.getElementById('qrBrowser');
+  if (box) return box;
+  box = document.createElement('section');
+  box.id = 'qrBrowser';
+  box.setAttribute('aria-hidden', 'true');
+  box.setAttribute('aria-label', '抖音官方登录浏览器');
+  box.innerHTML = `<div class="qrweb-bar">
+    <span class="qrweb-title">抖音扫码登录</span>
+    <span class="qrweb-url" title="抖音官方登录页">https://www.douyin.com/jingxuan</span>
+    <span class="qrweb-actions"><button type="button" id="qrWebRefresh">刷新</button><button type="button" id="qrWebClose">关闭</button></span>
+  </div>
+  <div class="qrweb-view" id="qrWebView" tabindex="0">
+    <img id="qrWebImg" alt="抖音官方登录页" draggable="false" hidden>
+    <div class="qrweb-loading" id="qrWebLoading"><span class="qrweb-spin"></span><span>正在右侧加载抖音官方登录页…</span></div>
+  </div>
+  <div class="qrweb-foot" id="qrWebFoot">请在右侧官方页面扫码并完成登录</div>`;
+  document.body.appendChild(box);
+  document.getElementById('qrWebRefresh').onclick = () => qrStartFlow(true);
+  document.getElementById('qrWebClose').onclick = () => qrCloseBrowser(true);
+  const img = document.getElementById('qrWebImg');
+  const view = document.getElementById('qrWebView');
+  img.addEventListener('click', e => {
+    view.focus();
+    const p = qrBrowserPoint(e);
+    if (p) qrSendInput({action: 'click', ...p});
   });
-  return m;
+  view.addEventListener('wheel', e => {
+    const p = qrBrowserPoint(e);
+    if (!p) return;
+    e.preventDefault();
+    qrSendInput({action: 'wheel', ...p, delta_y: e.deltaY});
+  }, {passive: false});
+  view.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key.length === 1) qrSendInput({action: 'text', text: e.key});
+    else if (['Enter', 'Backspace', 'Delete', 'Tab', 'Escape', 'Home', 'End',
+              'PageUp', 'PageDown', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+      qrSendInput({action: 'key', key: e.key});
+    } else return;
+    e.preventDefault();
+  });
+  addEventListener('resize', qrPlaceBrowser);
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && box.classList.contains('on')) qrCloseBrowser(true);
+  });
+  return box;
 }
 
-function qrOpenModal() {
-  const m = qrEnsureModal();
-  m.classList.add('on');
-  m.setAttribute('aria-hidden', 'false');
+function qrOpenBrowser() {
+  const box = qrEnsureBrowser();
+  document.getElementById('acctPop')?.classList.remove('on');
+  box.classList.add('on');
+  box.setAttribute('aria-hidden', 'false');
+  qrPlaceBrowser();
+  document.getElementById('qrWebImg').hidden = true;
+  document.getElementById('qrWebLoading').hidden = false;
+  qrSetFoot('正在右侧加载抖音官方登录页…');
+}
+
+function qrCloseBrowser(notify) {
   qrPollSeq++;
   clearTimeout(qrTimer); qrTimer = null;
-  return qrPollSeq;
+  clearTimeout(qrFrameTimer); qrFrameTimer = null;
+  const box = document.getElementById('qrBrowser');
+  if (box) {
+    box.classList.remove('on');
+    box.setAttribute('aria-hidden', 'true');
+  }
+  if (notify) api('/api/qrcancel').catch(() => {});
 }
 
-function qrCloseModal() {
-  const m = document.getElementById('qrModal');
-  if (!m) return;
-  m.classList.remove('on');
-  m.setAttribute('aria-hidden', 'true');
-}
-
-function qrSay(text, cls) {
-  for (const id of ['qrMsg', 'apMsg']) {
-    const e = document.getElementById(id);
-    if (e) e.innerHTML = `<div class="${cls}">${esc(text)}</div>`;
+async function qrLoadFrame(seq) {
+  if (qrFrameBusy || seq !== qrPollSeq) return;
+  qrFrameBusy = true;
+  let nextUrl = '';
+  try {
+    const r = await fetch('/api/qrweb/frame?at=' + qrLastFrameAt + '&_=' + Date.now(),
+                          {cache: 'no-store'});
+    if (r.status === 200 && seq === qrPollSeq) {
+      nextUrl = URL.createObjectURL(await r.blob());
+      const img = document.getElementById('qrWebImg');
+      await new Promise(resolve => {
+        img.onload = resolve;
+        img.onerror = resolve;
+        img.src = nextUrl;
+      });
+      if (seq !== qrPollSeq) return;
+      if (qrFrameUrl) URL.revokeObjectURL(qrFrameUrl);
+      qrFrameUrl = nextUrl;
+      nextUrl = '';
+      qrLastFrameAt = Number(r.headers.get('X-Keepr-Frame')) || Date.now() / 1000;
+      img.hidden = false;
+      qrClipBrowserImage();
+      document.getElementById('qrWebLoading').hidden = true;
+    }
+  } catch (e) {
+    // 下一轮继续取画面，网络切换时不打断扫码会话。
+  } finally {
+    if (nextUrl) URL.revokeObjectURL(nextUrl);
+    qrFrameBusy = false;
   }
-}
-
-function qrLoadingView(text) {
-  qrEnsureModal();
-  const img = document.getElementById('qrImg');
-  const sp = document.getElementById('qrSpin');
-  const hint = document.getElementById('qrHint');
-  const retry = document.getElementById('qrRetry');
-  img.hidden = true;
-  sp.hidden = false;
-  retry.hidden = true;
-  document.getElementById('qrPhoto').classList.remove('is-scanned');
-  hint.className = 'qrhint';
-  hint.textContent = text || '正在获取二维码…';
-  qrSay(text || '正在获取二维码…', 'hint');
-}
-
-function qrErrView(text) {
-  qrEnsureModal();
-  const img = document.getElementById('qrImg');
-  const sp = document.getElementById('qrSpin');
-  const hint = document.getElementById('qrHint');
-  const retry = document.getElementById('qrRetry');
-  img.hidden = true;
-  sp.hidden = true;
-  retry.hidden = false;
-  document.getElementById('qrPhoto').classList.remove('is-scanned');
-  hint.className = 'qrhint err';
-  hint.textContent = '✗ ' + text;
-  qrSay(text, 'err');
-}
-
-function qrPaintStatus(s) {
-  const st = s.status || 'idle';
-  const photo = document.getElementById('qrPhoto');
-  const img = document.getElementById('qrImg');
-  const sp = document.getElementById('qrSpin');
-  const hint = document.getElementById('qrHint');
-  const retry = document.getElementById('qrRetry');
-  photo.classList.remove('is-scanned');
-  if (st === 'success') {
-    photo.classList.add('is-scanned');
-    img.hidden = true; sp.hidden = true; retry.hidden = true;
-    hint.className = 'qrhint ok';
-    hint.textContent = '✓ ' + (s.message || '登录成功');
-    qrSay((s.message || '登录成功'), 'ok');
-    return;
-  }
-  if (['timeout', 'failed', 'closed', 'expired'].includes(st)) {
-    qrErrView(s.message || '二维码已失效，请重试');
-    return;
-  }
-  if (st === 'scanned') {
-    photo.classList.add('is-scanned');
-    img.hidden = true; sp.hidden = true; retry.hidden = true;
-    hint.className = 'qrhint ok';
-    hint.textContent = '✓ ' + (s.message || '已扫码，请在手机上确认登录');
-    qrSay((s.message || '已扫码，请在手机上确认登录'), 'ok');
-    return;
-  }
-  if (st === 'confirming') {
-    img.hidden = true; sp.hidden = false; retry.hidden = true;
-    hint.className = 'qrhint';
-    hint.textContent = s.message || '已确认，正在完成登录…';
-    qrSay(s.message || '已确认，正在完成登录…', 'hint');
-    return;
-  }
-  if (s.qrimg) {
-    if (img.getAttribute('src') !== s.qrimg) img.src = s.qrimg;
-    img.hidden = false; sp.hidden = true; retry.hidden = true;
-    hint.className = 'qrhint';
-    hint.textContent = '用抖音 App 扫一扫二维码登录';
-    qrSay('请用抖音 App 扫一扫二维码登录', 'hint');
-    return;
-  }
-  qrLoadingView(s.message || '正在获取二维码…');
 }
 
 async function qrPoll(seq) {
   if (seq !== qrPollSeq) return;
+  qrLoadFrame(seq);
   try {
     const s = await api('/api/qrstatus');
     if (seq !== qrPollSeq) return;
-    qrPaintStatus(s);
-    if (s.status === 'success') {
+    const st = s.status || 'idle';
+    if (st === 'success') {
+      qrSetFoot('✓ ' + (s.message || '登录成功'), 'ok');
       showCookieState({logged_in: true, preview: s.nickname || '扫码登录'});
       const cm = document.getElementById('cookieMsg'); if (cm) cm.innerHTML = '';
       const b = document.getElementById('btnQR');
       if (b) { b.disabled = false; b.textContent = '📱 重新扫码登录'; }
-      // 二维码成功状态里已经带昵称：先把侧栏账号立刻切成已登录，别等 /api/me 返回
-      if (s.nickname) {
-        ACC.me = Object.assign({}, ACC.me || {}, {logged_in: true, nickname: s.nickname});
-        accRender();
-      }
+      ACC.me = Object.assign({}, ACC.me || {}, {logged_in: true, nickname: s.nickname || '抖音账号'});
+      accRender();
       if (typeof accLoad === 'function') accLoad(true);
       pfToast('扫码登录成功' + (s.nickname ? '：' + s.nickname : ''));
-      setTimeout(() => {
-        qrCloseModal();
-        const el = document.getElementById('acctPop');
-        if (el) el.classList.remove('on');
-      }, 900);
+      setTimeout(() => { if (seq === qrPollSeq) qrCloseBrowser(false); }, 500);
       return;
     }
-    if (['timeout', 'failed', 'closed', 'expired'].includes(s.status)) {
-      const b = document.getElementById('btnQR');
-      if (b) b.disabled = false;
+    if (['timeout', 'failed', 'closed', 'expired'].includes(st)) {
+      qrSetFoot('✗ ' + (s.message || '登录页加载失败，请点击刷新重试'), 'err');
+      const b = document.getElementById('btnQR'); if (b) b.disabled = false;
       return;
     }
-    qrTimer = setTimeout(() => qrPoll(seq), ['scanned', 'confirming'].includes(s.status) ? 150 : (s.qrimg ? 350 : 250));
+    if (st === 'scanned') qrSetFoot('✓ 已扫码，请在手机上确认登录', 'ok');
+    else if (st === 'confirming') qrSetFoot('已确认，正在完成登录…');
+    else if (st === 'scanning') qrSetFoot(s.message || '请用抖音 App 扫描右侧二维码登录');
+    else qrSetFoot(s.message || '正在右侧加载抖音官方登录页…');
+    qrTimer = setTimeout(() => qrPoll(seq), ['scanned', 'confirming'].includes(st) ? 180 : 300);
   } catch (e) {
     if (seq === qrPollSeq) qrTimer = setTimeout(() => qrPoll(seq), 800);
   }
 }
 
-async function qrStartFlow() {
+async function qrStartFlow(refresh = false) {
   if (qrStartBusy) return;
   qrStartBusy = true;
-  const seq = qrOpenModal();
-  qrLoadingView('正在获取二维码…');
+  const seq = ++qrPollSeq;
+  clearTimeout(qrTimer); qrTimer = null;
+  clearTimeout(qrFrameTimer); qrFrameTimer = null;
+  qrLastFrameAt = 0;
+  qrOpenBrowser();
   try {
-    await post('/api/qrstart', {});
+    await post('/api/qrstart', {refresh: refresh === true});
     if (seq === qrPollSeq) qrPoll(seq);
   } catch (e) {
-    if (seq === qrPollSeq) qrErrView('启动失败：' + e.message);
+    if (seq === qrPollSeq) qrSetFoot('打开登录页失败：' + e.message, 'err');
   } finally {
     qrStartBusy = false;
   }
 }
 
-$('#btnQR').onclick = qrStartFlow;
+$('#btnQR').onclick = () => qrStartFlow(false);
 
 // ---------- 作者历史 ----------
 async function loadHist() {
@@ -8339,11 +8454,11 @@ $('#libBody').addEventListener('click', ev => {
 });
 
 // 作者头像：有就显示抖音头像，没有先用名字首字占位（后面会自动补）
-function avatarHtml(url, name) {
+function avatarHtml(url, name, sec = '') {
   if (url) {
-    return `<img class="libava" src="${px(url, 96)}" alt="" onerror="this.style.visibility='hidden'">`;
+    return `<img class="libava" data-dyprof="${esc(sec)}" src="${px(url, 96)}" alt="" onerror="this.style.visibility='hidden'">`;
   }
-  return `<span class="libava ph">${esc((name || '?').slice(0, 1))}</span>`;
+  return `<span class="libava ph" data-dyprof="${esc(sec)}">${esc((name || '?').slice(0, 1))}</span>`;
 }
 
 function setLibAuthorAvatar(name, url) {
@@ -8520,7 +8635,7 @@ function renderLibGrid(onDone) {
     const h = document.createElement('h3');
     const pinRec = libPins[j.name];
     const pinTip = pinRec ? `线上 ${pinRec.online} 个 · 本地 ${pinRec.local} 个` : '';
-    h.innerHTML = `${avatarHtml(j.avatar, j.name)}<span class="nm" title="${esc(j.name)}">${esc(j.name)}</span>`
+    h.innerHTML = `${avatarHtml(j.avatar, j.name, j.sec)}<span class="nm" title="${esc(j.name)}">${esc(j.name)}</span>`
       + ` <span class="cnt" title="最近一次下载：${esc(fmtAgoFull(j.dl))}">${j.files.length} 个文件`
       + (j.dl ? ` · 最近下载 ${fmtAgo(j.dl)}` : '') + `</span>`
       + (libPrivSet.has(j.name)
@@ -9654,8 +9769,8 @@ function libUpdRowEl(g) {
       ? `<span class="more" data-more="${esc(key)}">还有<br>${g.items.length - 8} 条</span>` : '';
     const selN = libUpdSelCount(g);
     row.innerHTML = `
-      ${g.avatar ? `<img class="updava" src="${px(g.avatar, 96)}" onerror="this.style.visibility='hidden'">`
-                 : `<span class="updava">${esc((g.name || '?').slice(0, 1))}</span>`}
+      ${g.avatar ? `<img class="updava" data-dyprof="${esc(g.sec || '')}" src="${px(g.avatar, 96)}" onerror="this.style.visibility='hidden'">`
+                 : `<span class="updava" data-dyprof="${esc(g.sec || '')}">${esc((g.name || '?').slice(0, 1))}</span>`}
       <div class="updmeta">
         <div class="updname">${esc(g.name)}${cnt}</div>
         <div class="updcov">${picks}${moreTip}</div>
@@ -10729,6 +10844,18 @@ async function loadFollow(force, quick) {
 function renderFollow(d) {
   const rows = d.items || [];
   const hint = $('#followHint');
+  if (d.logged_in === false) {
+    followRows = [];
+    $('#followCount').textContent = '未登录';
+    $('#btnFollowAll').style.display = 'none';
+    hint.className = 'hint';
+    hint.style.color = '';
+    hint.textContent = '已退出登录，关注主播已隐藏。重新扫码登录后可同步。';
+    const grid = $('#followGrid');
+    grid.innerHTML = '';
+    grid.dataset.rowsSig = '';
+    return;
+  }
   $('#followCount').textContent = rows.length ? `${rows.length} 位在播` : '暂无人在播';
   $('#btnFollowAll').style.display = rows.length ? '' : 'none';
   hint.className = 'hint';
@@ -11668,15 +11795,20 @@ function paintLiveGroupSummaries() {
 
 function renderLive() {
   const box = $('#liveList');
-  const ended = liveRows.filter(r => r.status !== 'running').length;
+  const loggedOut = !ACC.me || !ACC.me.logged_in;
+  const visible = liveRows.filter(r => !loggedOut || r.status === 'running');
+  const ended = visible.filter(r => r.status !== 'running').length;
   const bar = $('#liveEndedBar');
   if (bar) {
     bar.style.display = ended ? 'flex' : 'none';
     if (ended) $('#liveEndedN').textContent = ended;
   }
-  const visible = liveRows;
   if (!visible.length) {
-    if (!liveRows.length) {
+    if (loggedOut) {
+      box.innerHTML = `<div class="card"><div class="empty">
+        <div style="font-size:14px;color:var(--text);font-weight:600">已退出登录，历史录制已隐藏</div>
+        <div>重新扫码登录后可查看，本地录像文件不会删除。</div></div></div>`;
+    } else if (!liveRows.length) {
       box.innerHTML = `<div class="card"><div class="empty">
         <span style="display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:50%;background:var(--accent-soft);margin-bottom:2px">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)">
@@ -12057,7 +12189,8 @@ function liveLibRender() {
     const head = document.createElement('div');
     head.className = 'lvauthor';
     head.innerHTML = `
-      <span class="lvava">${esc((a.name || '?').slice(0, 1))}</span>
+      ${a.avatar ? `<img class="lvava" data-dyprof="${esc(a.sec || '')}" src="${px(a.avatar, 72)}" alt="" loading="lazy" onerror="this.remove()">`
+        : `<span class="lvava" data-dyprof="${esc(a.sec || '')}">${esc((a.name || '?').slice(0, 1))}</span>`}
       <div style="min-width:0">
         <div class="lvname2">${esc(a.name)}<span class="lvcnt">${a.count} 个 · ${fmtSize(a.size)}</span>
           ${(a.aliases && a.aliases.length) ? `<span class="lvmerged" title="房间号 ${esc((a.rid || '').replace('room:', ''))} 的录像分散在 ${a.dirs.length} 个目录里，已按房间号合并显示">曾用名：${a.aliases.map(esc).join('、')}</span>` : ''}</div>
@@ -12737,8 +12870,8 @@ function fwRenderWall() {
   if (!st.users.length) { wall.innerHTML = ''; return; }
   wall.innerHTML = st.users.map((u, i) => `
     <div class="fperson ${st.sel === u.uid ? 'on' : ''}" onclick="fwOpenUser('${u.uid}')">
-      ${u.avatar ? `<img src="${px(u.avatar, 96)}" onerror="this.style.visibility='hidden'">`
-                 : `<div class="fa">${esc(String(u.nickname || '?').slice(0, 1))}</div>`}
+      ${u.avatar ? `<img ${fw === 'douyin' ? `data-dyprof="${esc(u.sec_uid || '')}"` : ''} src="${px(u.avatar, 96)}" onerror="this.style.visibility='hidden'">`
+                 : `<div class="fa" ${fw === 'douyin' ? `data-dyprof="${esc(u.sec_uid || '')}"` : ''}>${esc(String(u.nickname || '?').slice(0, 1))}</div>`}
       <div class="fn" title="${esc(u.nickname)}">${esc(u.nickname)}</div>
       <div class="fs">${u.live ? '🔴 直播中' : (u.fans ? fmtSize(u.fans).replace('B', '') + ' 粉丝' : esc(u.signature || ''))}</div>
     </div>`).join('');
@@ -13266,8 +13399,8 @@ function xrRow(s) {
     s.total ? `共 ${s.total} 篇` : '',
   ].filter(Boolean).join(' · ');
   const ava = s.avatar
-    ? `<img class="rdava" src="${px(s.avatar, 72)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`
-    : '<div class="rdava"></div>';
+    ? `<img class="rdava" data-dyprof="${esc(s.sec || '')}" src="${px(s.avatar, 72)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`
+    : `<div class="rdava" data-dyprof="${esc(s.sec || '')}"></div>`;
   return `<div class="rdrow ${on ? '' : 'off'}" data-uid="${esc(s.uid)}">
     ${ava}
     <div class="rdrowtx">
@@ -14549,8 +14682,30 @@ setTimeout(() => xAcctRefresh().catch(() => {}), 1500);
 */
 const PF = {
   data: null, q: '', sort: 'recent', chip: '',
-  sel: new Set(), loading: false, tick: null, recheck: null, waitForce: null, syncedTs: null
+  sel: new Set(), loading: false, tick: null, recheck: null, waitForce: null, syncedTs: null,
+  liveCounts: new Map(), countAt: {}, countQueue: [], countQueued: new Set(), countRunning: false
 };
+const PF_LIVE_KEY = 'yingzai.followWorkCounts.v1';
+try {
+  const _savedCounts = JSON.parse(localStorage.getItem(PF_LIVE_KEY) || '{}');
+  const _now = Date.now();
+  for (const [uid, row] of Object.entries(_savedCounts || {})) {
+    const n = Number(row && row.n), ts = Number(row && row.ts);
+    if (Number.isFinite(n) && ts && _now - ts < 86400000) { PF.liveCounts.set(uid, n); PF.countAt[uid] = ts; }
+  }
+} catch (e) { /* ignore bad local cache */ }
+function pfSaveLiveCounts() {
+  try {
+    const out = {};
+    for (const [uid, n] of PF.liveCounts) out[uid] = { n, ts: PF.countAt[uid] || Date.now() };
+    localStorage.setItem(PF_LIVE_KEY, JSON.stringify(out));
+  } catch (e) { /* storage may be disabled */ }
+}
+
+function pfWorkCount(u) {
+  const live = u && PF.liveCounts.get(u.uid);
+  return live == null ? Number(u?.aweme_count || 0) : live;
+}
 
 const pfWan = n => (n >= 10000
   ? (n / 10000).toFixed(n >= 100000 ? 0 : 1).replace(/\.0$/, '') + ' 万'
@@ -14629,7 +14784,7 @@ function pfSorted() {
   if (PF.sort === 'new') arr.sort((a, b) => (b.new_works || 0) - (a.new_works || 0)
     || (b.first_seen || 0) - (a.first_seen || 0));
   else if (PF.sort === 'fans') arr.sort((a, b) => (b.follower_count || 0) - (a.follower_count || 0));
-  else if (PF.sort === 'works') arr.sort((a, b) => (b.aweme_count || 0) - (a.aweme_count || 0));
+  else if (PF.sort === 'works') arr.sort((a, b) => pfWorkCount(b) - pfWorkCount(a));
   else if (PF.sort === 'name') arr.sort((a, b) => (a.nickname || '').localeCompare(b.nickname || '', 'zh-Hans-CN'));
   else arr.sort((a, b) => (b.first_seen || 0) - (a.first_seen || 0)
     || (b.follower_count || 0) - (a.follower_count || 0));
@@ -14644,7 +14799,9 @@ function pfRow(u, gone) {
   const uidtxt = u.unique_id ? `@${u.unique_id}` : '';
   const sig = [uidtxt, sign].filter(Boolean).join('　') || '暂无简介';
 
-  const newPill = s.isNew ? `<span class="pfpill">${u.new_works} 条新作品</span>` : '';
+  const newPill = s.isNew
+    ? `<span class="pfpill pfnewbtn" role="button" tabindex="0" data-act="newpreview" data-uid="${esc(u.uid || '')}" title="点击预览这几条新作品">${u.new_works} 条新作品</span>`
+    : '';
   const pills = [];
   if (s.live) pills.push('<span class="pfb live">直播中</span>');
   if (s.note) pills.push(`<span class="pfb note">备注：${esc(u.remark)}</span>`);
@@ -14665,7 +14822,7 @@ function pfRow(u, gone) {
       </div>
     </div>
     <div class="pfsigcell" title="${esc(sig)}">${esc(sig)}</div>
-    <div class="pfncell">${u.aweme_count || 0}</div>
+    <div class="pfncell"><button type="button" class="pfcountbtn" data-act="count" data-uid="${esc(u.uid || '')}" title="点击从主页读取最新作品数">${pfWorkCount(u)}</button></div>
     <div class="pfncell">${pfWan(u.follower_count)}</div>
     <div class="pfwcell">${when}</div>
     <div class="pfacell">${gone ? '' : `
@@ -14677,9 +14834,141 @@ function pfRow(u, gone) {
   </div>`;
 }
 
+const PF_COUNT_BUSY = new Set();
+async function pfRefreshCount(uid, quiet = false) {
+  const u = (PF.data?.users || []).find(x => x.uid === uid);
+  if (!u || !u.sec_uid || PF_COUNT_BUSY.has(uid)) return;
+  PF_COUNT_BUSY.add(uid);
+  PF.countAt[uid] = Date.now();
+  try {
+    const d = await api('/api/douyin_profile?sec_uid=' + encodeURIComponent(u.sec_uid));
+    if (d.aweme_count != null) {
+      const n = Number(d.aweme_count || 0);
+      PF.liveCounts.set(uid, n);
+      u.aweme_count = n;
+      PF.countAt[uid] = Date.now();
+      pfSaveLiveCounts();
+      if (quiet) {
+        document.querySelectorAll('.pfcountbtn').forEach(btn => {
+          if (btn.dataset.uid === uid) btn.textContent = String(n);
+        });
+      } else {
+        pfToast('已从主页更新作品数：' + n);
+      }
+    }
+  } catch (e) {
+    if (!quiet) pfToast('读取主页作品数失败：' + e.message);
+  } finally {
+    PF_COUNT_BUSY.delete(uid);
+    if (!quiet && PF.data) pfDraw();
+  }
+}
+
+let nwBox = null;
+function nwClose() { if (nwBox) { nwBox.remove(); nwBox = null; } }
+function nwWhen(ts) {
+  if (!ts) return '';
+  const d = new Date(ts * 1000), p2 = n => String(n).padStart(2, '0');
+  return `${d.getMonth() + 1}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+}
+async function nwOpen(uid) {
+  const u = (PF.data?.users || []).find(x => x.uid === uid);
+  if (!u || !u.new_works) return;
+  nwClose();
+  const box = document.createElement('div');
+  box.id = 'newWorksModal';
+  box.innerHTML = `<div class="nwmask"></div><div class="nwpanel" role="dialog" aria-modal="true" aria-label="新作品预览">
+    <div class="nwhd"><div><div class="nwt">${esc(u.nickname || '')} · 新作品</div>
+      <div class="nws">正在读取最近 ${u.new_works} 条新作品…</div></div>
+      <button type="button" class="nwclose" aria-label="关闭">×</button></div>
+    <div class="nwbody"><div class="nwempty">正在读取作品列表…</div></div></div>`;
+  nwBox = box;
+  document.body.appendChild(box);
+  box.querySelector('.nwmask').onclick = nwClose;
+  box.querySelector('.nwclose').onclick = nwClose;
+  try {
+    const got = [], want = Math.max(1, Number(u.new_works) || 1);
+    let cursor = 0, more = true, guard = 0;
+    while (more && got.length < want && guard++ < 8) {
+      const d = await api('/api/works?sec_uid=' + encodeURIComponent(u.sec_uid) + '&cursor=' + cursor);
+      got.push(...(d.items || []));
+      cursor = d.next_cursor;
+      more = !!d.has_more && d.items && d.items.length > 0;
+    }
+    if (nwBox !== box) return;
+    const arr = got.slice().sort((a, b) => (b.create_time || 0) - (a.create_time || 0)).slice(0, want);
+    const cards = arr.map(it => {
+      const img = it.kind === 'images' || it.kind === 'image';
+      const live = (it.li || []).some(Boolean);
+      const href = 'https://www.douyin.com/video/' + encodeURIComponent(it.id);
+      return `<a class="nwcard" href="${href}" target="_blank" rel="noreferrer">
+        <div class="nwcover">${it.cover ? `<img src="${esc(px(it.cover, 360))}" alt="" loading="lazy">` : ''}
+          <span class="nwkind">${img ? '图集' : '视频'}${live ? ' · 实况' : ''}</span></div>
+        <div class="nwdesc" title="${esc(it.desc || '')}">${esc(it.desc || '无文案')}</div>
+        <div class="nwmeta">${esc(nwWhen(it.create_time))}</div></a>`;
+    }).join('');
+    box.querySelector('.nwbody').innerHTML = arr.length
+      ? `<div class="nwgrid">${cards}</div>
+         <div class="nwfoot">按最新发布时间显示 ${arr.length} 条 · 点卡片打开原作品 ·
+           <a href="https://www.douyin.com/user/${esc(u.sec_uid || '')}" target="_blank" rel="noreferrer">查看主页</a></div>`
+      : '<div class="nwempty">没有读取到新作品</div>';
+    const subEl = box.querySelector('.nws');
+    if (subEl) subEl.textContent = arr.length
+      ? `按最新发布时间显示 ${arr.length} 条新作品` : '没有读取到新作品';
+  } catch (e) {
+    if (nwBox === box) box.querySelector('.nwbody').innerHTML
+      = `<div class="nwempty">读取新作品失败：${esc(e.message)}</div>`;
+  }
+}
+
+function pfAutoRefreshCounts(list) {
+  // 用主页资料逐个校准所有当前作者的作品数：1 个并发 + 每次间隔 700ms，
+  // 失败/刚查过的 5 分钟内不反复打接口；成功结果写本地缓存，刷新页面也不丢。
+  const now = Date.now();
+  const prioritize = !!(PF.q && list.length <= 8);
+  for (const u of list) {
+    if (!u.sec_uid || PF_COUNT_BUSY.has(u.uid)) continue;
+    if ((now - (PF.countAt[u.uid] || 0)) < 1800000) continue;
+    if (!PF.countQueued.has(u.uid)) { PF.countQueued.add(u.uid); PF.countQueue.push(u.uid); }
+    // Search/filter to one author: start that lookup now instead of waiting behind the queue.
+    if (prioritize) pfRefreshCount(u.uid, true);
+  }
+  pfCountPump();
+}
+
+async function pfCountPump() {
+  if (PF.countRunning) return;
+  PF.countRunning = true;
+  try {
+    while (PF.countQueue.length) {
+      const uid = PF.countQueue.shift();
+      PF.countQueued.delete(uid);
+      if ((Date.now() - (PF.countAt[uid] || 0)) < 1800000) continue;
+      await pfRefreshCount(uid, true);
+      await new Promise(resolve => setTimeout(resolve, 700));
+    }
+  } finally {
+    PF.countRunning = false;
+  }
+}
+
 function pfDraw() {
   const d = PF.data;
   if (!d) return;
+  if (d.logged_in === false) {
+    PF.sel.clear();
+    $('#pfMeta').textContent = '抖音 · 未登录';
+    $('#pfCn').textContent = '0';
+    $('#pfCnNew').textContent = '0';
+    $('#pfCnNever').textContent = '0';
+    $('#pfList').innerHTML = '<div class="pfempty">已退出登录，关注列表已隐藏。重新扫码登录后可同步。</div>';
+    $('#pfAll').checked = false;
+    $('#pfAll').indeterminate = false;
+    $('#pfCount').textContent = '共 0 人';
+    $('#pfBulk').style.display = 'none';
+    pfFilterBtnSync();
+    return;
+  }
   const users = d.users || [];
   const goneList = d.gone || [];
   const nNew = users.filter(u => (u.new_works || 0) > 0).length;
@@ -14715,6 +15004,7 @@ function pfDraw() {
     html = list.map(u => pfRow(u, false)).join('');
   }
   box.innerHTML = html;
+  pfAutoRefreshCounts(list);
 
   pfFilterBtnSync();
   // 全选三态 + 底部计数 + 批量条
@@ -14744,12 +15034,12 @@ function ptOpen(uids) {
   PT.uids = users.map(u => u.uid);
   ptClose();
 
-  const est = users.reduce((s, u) => s + (u.aweme_count || 0), 0);
+  const est = users.reduce((s, u) => s + pfWorkCount(u), 0);
   const title = users.length === 1
     ? `为 <b>${esc(users[0].nickname)}</b> 提交任务`
     : `为 <b>${users.length} 位作者</b> 提交任务`;
   const sub = users.length === 1
-    ? `共 ${users[0].aweme_count || 0} 条公开作品`
+    ? `共 ${pfWorkCount(users[0])} 条公开作品`
     : `共约 ${est} 条公开作品 · 会逐个作者读取`;
 
   const box = document.createElement('div');
@@ -14890,6 +15180,21 @@ async function ptGo() {
   const root = batchRoot();
 
   try {
+    if (mode === 'post') {
+      const users = PT.uids.map(id => (PF.data.users || []).find(u => u.uid === id)).filter(Boolean);
+      await post('/api/follow_download', {
+        users: users.map(u => ({ uid: u.uid, sec: u.sec_uid, author: u.nickname })),
+        root, limit, want_video: wantVideo, want_image: wantImage, skip,
+        with_cover: wantCover, with_music: wantMusic
+      });
+      ptClose();
+      pfToast('任务已提交，正在后台读取作品列表');
+      const dtab = document.querySelector('.pitem[data-pf="douyin"]');
+      if (dtab && pf !== 'douyin') dtab.click();
+      goNav('jobs');
+      return;
+    }
+
     let existing = null;
     if (skip) {
       try {
@@ -14937,6 +15242,7 @@ async function ptGo() {
     }));
 
     const tasks = [];
+    let existingCount = 0;
     for (let i = 0; i < users.length; i++) {
       const u = users[i];
       const picked = (lists[i] || []).slice()
@@ -14946,7 +15252,7 @@ async function ptGo() {
         const isImg = it.kind === 'images' || it.kind === 'image';
         if (isImg && !wantImage) continue;
         if (!isImg && !wantVideo) continue;
-        if (existing && existing.has(String(it.id))) continue;
+        if (existing && existing.has(String(it.id))) { existingCount++; continue; }
         tasks.push({ id: it.id, sec: u.sec_uid, author: u.nickname });
       }
     }
@@ -14969,7 +15275,8 @@ async function ptGo() {
     PF.sel.clear();
     pfDraw();
     ptClose();
-    pfToast(`已提交 ${tasks.length} 个作品，正在下载${d.dropped ? `（${d.dropped} 个重复已跳过）` : ''}`);
+    pfToast(`已提交 ${tasks.length} 个新作品，正在下载${d.dropped ? `（${d.dropped} 个重复已跳过）` : ''}`
+      + (existingCount ? `；历史库已有 ${existingCount} 个，共 ${tasks.length + existingCount} 个` : ''));
     // 提交完直接跳到「任务中心」，能实时看进度
     const dtab = document.querySelector('.pitem[data-pf="douyin"]');
     if (dtab && pf !== 'douyin') dtab.click();
@@ -15210,7 +15517,9 @@ function blogAuthors() {
     const errors = item.works.filter(work => work.status === 'error').length;
     const state = item.backfilling ? `读取作品中 · 已加入 ${item.backfill_total || 0} 条`
       : item.running ? '正在检查更新' : item.last_check ? `上次检查 ${pfAgo(Math.floor(item.last_check))}` : '尚未检查';
-    const avatar = item.avatar ? `<img class="pfava" alt="" loading="lazy" src="${px(item.avatar, 96)}">` : `<span class="pfava blog-initial">${esc((item.name || item.uid).slice(0, 1))}</span>`;
+    const avatar = item.avatar
+      ? `<img class="pfava" data-dyprof="${esc(item.sec || '')}" alt="" loading="lazy" src="${px(item.avatar, 96)}">`
+      : `<span class="pfava blog-initial" data-dyprof="${esc(item.sec || '')}">${esc((item.name || item.uid).slice(0, 1))}</span>`;
     const warning = (message, action) => !message ? '' :
       `<div class="blog-error">${esc(message)} <button class="blog-link" data-action="${action}">重试</button></div>`;
     return `<div class="blog-line" data-uid="${esc(item.uid)}">
@@ -15764,10 +16073,27 @@ $('#pfBulkCancel').onclick = () => { PF.sel.clear(); if (PF.data) pfDraw(); };
 $('#pfBulkSubmit').onclick = () => ptOpen([...PF.sel]);
 
 $('#pfList').addEventListener('click', e => {
+  const newBtn = e.target.closest('[data-act="newpreview"]');
+  if (newBtn) { e.preventDefault(); e.stopPropagation(); nwOpen(newBtn.dataset.uid); return; }
+  const countBtn = e.target.closest('[data-act="count"]');
+  if (countBtn) { e.preventDefault(); pfRefreshCount(countBtn.dataset.uid); return; }
+  const authorLink = e.target.closest('.pfnm');
+  if (authorLink) {
+    const row = authorLink.closest('.pfrow');
+    if (row) pfRefreshCount(row.dataset.uid);
+  }
   const more = e.target.closest('[data-act="more"]');
   if (more) { e.preventDefault(); pfMenu(more, more.dataset.uid); return; }
   const sub = e.target.closest('[data-act="submit"]');
   if (sub) { e.preventDefault(); ptOpen([sub.dataset.uid]); }
+});
+
+$('#pfList').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const b = e.target.closest('[data-act="newpreview"]');
+  if (!b) return;
+  e.preventDefault();
+  nwOpen(b.dataset.uid);
 });
 
 $('#pfList').addEventListener('change', e => {
@@ -15831,13 +16157,13 @@ document.addEventListener('click', e => {
 $('#fwBack').onclick = () => { followWall = false; showPage('follow'); window.scrollTo(0, 0); };
 
 /* ================= 任务页 =================
-   数据来自 /api/jobs（内存里的 JOBS）；有任务在跑时 1.5 秒刷一次，空闲时 4 秒。
+   数据来自 /api/jobs（JOBS + 本地持久历史）；有任务在跑时 1.5 秒刷一次，空闲时 4 秒。
    界面是表格式：表头与行共用同一套列宽（.jtable 的 --jcols），右侧三列固定宽度，
    所以「时间 / 状态 / 操作」在每一行都严格对齐。
 */
 const JB = {
   data: null, filter: 'all', extra: '', kw: '', loading: false, loop: false,
-  open: new Set(), sel: new Set(), updated: 0
+  open: new Set(), sel: new Set(), updated: 0, worksAll: new Set(), worksLimit: 40
 };
 
 const JB_ST = {
@@ -15907,6 +16233,7 @@ function jbRow(r) {
   const a0 = (r.authors || [])[0] || {};
   const nA = (r.authors || []).length;
   const ava = jbAva(r);
+  const avaImg = a0.avatar ? `<img class="javatar javaimg" src="${esc(px(a0.avatar, 96))}" alt="" loading="lazy" onerror="this.remove()">` : '';
   const name = a0.author || r.author || '任务';
   const more = nA > 1 ? ` 等 ${nA} 位` : '';
   // 小红书任务没有 sec（也没存主页链接），别给个会 404 的抖音链接
@@ -15919,7 +16246,7 @@ function jbRow(r) {
 
   // 副标题：进行中显示进度，结束后显示成果体积（和右侧状态列各管一件事，不重复）
   const sub = run
-    ? `${r.done || 0}/${r.total || 0} · ${pct}%`
+    ? (r.current || `${r.done || 0}/${r.total || 0} · ${pct}%`)
     : [r.total ? `${r.success || 0} 个作品` : '',
        r.skipped ? `${r.skipped} 个跳过` : '',
        r.bytes ? fmtSize(r.bytes) : ''].filter(Boolean).join(' · ');
@@ -15930,7 +16257,7 @@ function jbRow(r) {
     <label class="jckcell" data-noclick><input type="checkbox" class="jck"
       data-id="${esc(r.id)}" ${on ? 'checked' : ''}></label>
     <div class="jwho">
-      <span class="javatar" style="background:${ava.color}">${esc(ava.ch)}</span>
+      <span class="javawrap" data-dyprof="${esc(a0.sec || '')}"><span class="javatar" style="background:${ava.color}">${esc(ava.ch)}</span>${avaImg}</span>
       <div class="jwhotx">
         <div class="jnmtx">
           <span class="nm">${esc(name)}${esc(more)}</span>${link}${tag}
@@ -15955,18 +16282,22 @@ function jbDetail(r) {
   const secs = r.elapsed >= 60
     ? Math.floor(r.elapsed / 60) + ' 分 ' + Math.round(r.elapsed % 60) + ' 秒'
     : Math.round(r.elapsed || 0) + ' 秒';
-  const covers = (r.items || []).slice(0, 40).map(it => {
+  const allWorks = r.items || [];
+  const showAllWorks = JB.worksAll.has(r.id);
+  const shownWorks = showAllWorks ? allWorks : allWorks.slice(0, JB.worksLimit);
+  const covers = shownWorks.map(it => {
     const img = it.cover
       ? `<img src="${px(it.cover, 120)}" alt="" loading="lazy" onerror="this.style.display='none'">`
       : '';
-    const ch = it.status === 'done' ? '✓' : it.status === 'skipped' ? '↷'
+    const ch = !run && (it.status === 'done' || it.status === 'skipped') ? ''
+      : it.status === 'done' ? '✓' : it.status === 'skipped' ? '↷'
       : it.status === 'error' ? '✕' : '·';
     const href = r.platform === 'xhs'
       ? `https://www.xiaohongshu.com/explore/${esc(it.id)}`
       : `https://www.douyin.com/video/${esc(it.id)}`;
-    return `<a class="jw" href="${href}" target="_blank"
-      rel="noreferrer" title="${esc(it.title || it.id)}">${img}
-      <span class="st ${esc(it.status)}">${ch}</span></a>`;
+    return `<a class="jw" href="${href}" target="_blank" data-job="${esc(r.id)}" data-work="${esc(it.id)}"
+      rel="noreferrer" title="${esc(it.title || it.id)} · 点击打开本地文件">${img}
+      ${ch ? `<span class="st ${esc(it.status)}">${ch}</span>` : ''}</a>`;
   }).join('');
   const err = (r.errors || []).length
     ? `<div class="jdline"><span>最近报错</span><span class="jpath" title="${esc(r.errors.join('\n'))}"
@@ -15987,9 +16318,201 @@ function jbDetail(r) {
         <div class="jprog"><i class="${run ? 'run' : ''}" style="width:${pct}%"></i></div>
         <div class="jdline"><span>进度</span><span>${r.done || 0}/${r.total || 0} · ${pct}%</span></div>
       </div>
-      ${covers ? `<div class="jdworks">${covers}</div>` : ''}
+      ${covers ? `<div class="jdworks-wrap"><div class="jdworks">${covers}</div>
+        <div class="jdworksfoot">
+          <span>显示 ${shownWorks.length} / ${allWorks.length} 个作品${showAllWorks ? '' : ' · 前 3 行'}</span>
+          ${allWorks.length > JB.worksLimit ? `<button type="button" class="jbtn jworksall" data-act="worksall" data-id="${esc(r.id)}" aria-expanded="${showAllWorks}">${showAllWorks ? '收起，只看前 3 行' : `展开全部 ${allWorks.length} 个作品`}</button>` : ''}
+        </div></div>` : ''}
     </div>
   </div>`;
+}
+
+const JWH = { timer: 0, seq: 0, key: '', anchor: null, panel: null,
+  data: null, index: 0, cache: new Map() };
+
+function jbHoverUrl(url, image = false) {
+  if (!url) return '';
+  if (/^https?:\/\//i.test(url)) return image && !url.includes('/proxy?url=') ? px(url, 9999) : url;
+  return '/file?path=' + encodeURIComponent(url);
+}
+
+function jbHoverPosition() {
+  const a = JWH.anchor, p = JWH.panel;
+  if (!a || !p || !a.isConnected) return;
+  const r = a.getBoundingClientRect();
+  const w = p.offsetWidth || 720, h = p.offsetHeight || 740;
+  let left = r.right + 12;
+  if (left + w > innerWidth - 12) left = r.left - w - 12;
+  if (left < 12) left = Math.max(12, (innerWidth - w) / 2);
+  const top = Math.max(12, Math.min(r.top + r.height / 2 - h / 2, innerHeight - h - 12));
+  p.style.left = Math.round(left) + 'px';
+  p.style.top = Math.round(top) + 'px';
+}
+
+function jwhWorkLocation(d) {
+  if (!d) return '';
+  if (d.location) return String(d.location);
+  const local = [...(d.images || []), d.video || '']
+    .find(x => x && !/^(?:https?:)?\/\//i.test(String(x)));
+  if (!local) return '';
+  return String(local).replace(/[\\/][^\\/]+$/, '');
+}
+
+function jbHoverRender() {
+  const p = JWH.panel, d = JWH.data;
+  if (!p || !d) return;
+  const images = d.images || [];
+  let media = '';
+  if (images.length) {
+    const src = jbHoverUrl(images[JWH.index] || images[0], true);
+    const liveSrc = jbHoverUrl((d.lives || [])[JWH.index] || '');
+    media = liveSrc
+      ? `<div class="liveshot"><img src="${esc(src)}" alt="作品预览">`
+        + `<video class="livev" src="${esc(liveSrc)}" muted loop autoplay playsinline preload="auto" poster="${esc(src)}"></video>`
+        + `<button type="button" class="livetag" data-livetoggle="1" title="暂停 / 播放实况">实况</button></div>`
+      : `<img src="${esc(src)}" alt="作品预览">`;
+  } else if (d.video) {
+    media = `<video src="${esc(jbHoverUrl(d.video))}" muted autoplay loop playsinline preload="auto"></video>`;
+  } else {
+    media = '<div class="jwh-empty">暂时没有可预览的媒体</div>';
+  }
+  const nav = images.length > 1
+    ? `<div class="jwh-nav"><button data-jwh="prev">上一张</button><span class="jwh-count">${JWH.index + 1} / ${images.length}</span><button data-jwh="next">下一张</button></div>`
+    : '';
+  const title = JWH.anchor ? JWH.anchor.title : '作品预览';
+  const href = JWH.anchor ? JWH.anchor.href : '#';
+  const loc = jwhWorkLocation(d);
+  p.innerHTML = `<div class="jwh-media">${media}${nav}</div><div class="jwh-cap">
+    <span class="jwh-title" title="${esc(title)}">${esc(title)}</span>
+    ${loc ? '<button type="button" class="jwh-loc" data-jwh="openloc" title="打开这个作品所在的文件夹">打开作品位置</button>' : ''}
+    <a class="jwh-open" href="${esc(href)}" target="_blank" rel="noreferrer">打开原作品</a></div>`;
+  const video = p.querySelector('video');
+  if (video) video.onerror = () => {
+    if (video.classList.contains('livev')) {
+      // Live track failed to load: keep the still image, hide the live affordance.
+      video.style.display = 'none';
+      const tag = video.parentElement && video.parentElement.querySelector('.livetag');
+      if (tag) tag.style.display = 'none';
+      return;
+    }
+    if (d.cover) {
+      const image = document.createElement('img');
+      image.src = jbHoverUrl(d.cover, true);
+      image.alt = '作品封面';
+      video.replaceWith(image);
+    }
+  };
+  jbHoverPosition();
+}
+
+function jbLocalFilePath(d) {
+  if (!d) return '';
+  const remote = u => /^(?:https?:)?\/\//i.test(String(u || ''));
+  const paths = [];
+  if (d.kind === 'video' && d.video) paths.push(d.video);
+  paths.push(...(d.images || []), d.video || '');
+  return paths.find(p => p && !remote(p)) || '';
+}
+
+async function jbOpenWork(jobId, workId) {
+  const key = jobId + '/' + workId;
+  try {
+    let d = JWH.cache.get(key);
+    if (!d) {
+      d = await api('/api/job_work_media?id=' + encodeURIComponent(jobId) + '&work=' + encodeURIComponent(workId));
+      JWH.cache.set(key, d);
+    }
+    const path = jbLocalFilePath(d);
+    if (!path) { pfToast('这个作品没有找到本地文件（可能还没下载）'); return; }
+    await post('/api/open_file', {path});
+  } catch (e) {
+    pfToast('打开本地文件失败：' + e.message);
+  }
+}
+
+async function jbHoverShow(a) {
+  if (!a || !a.isConnected) return;
+  const key = a.dataset.job + '/' + a.dataset.work;
+  if (JWH.key === key && JWH.panel) return;
+  jbHoverHide(false);
+  JWH.key = key;
+  JWH.anchor = a;
+  JWH.index = 0;
+  const seq = ++JWH.seq;
+  const p = document.createElement('div');
+  p.id = 'jobWorkHover';
+  JWH.panel = p;
+  document.body.appendChild(p);
+  const img = a.querySelector('img');
+  const cover = img && img.currentSrc ? img.currentSrc : '';
+  p.innerHTML = `<div class="jwh-media">${cover
+    ? `<img src="${esc(cover)}" alt="作品预览">` : '<div class="jwh-empty">正在载入预览…</div>'}</div>
+    <div class="jwh-cap"><span class="jwh-title">${esc(a.title || '作品预览')}</span></div>`;
+  p.onmouseenter = () => clearTimeout(JWH.timer);
+  p.onmouseleave = () => jbHoverHide();
+  p.onclick = e => {
+    const liveBtn = e.target.closest('[data-livetoggle]');
+    if (liveBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const shot = liveBtn.closest('.liveshot');
+      const v = shot && shot.querySelector('.livev');
+      if (!v) return;
+      shot.classList.toggle('paused');
+      if (shot.classList.contains('paused')) v.pause(); else v.play().catch(() => {});
+      return;
+    }
+    const locBtn = e.target.closest('[data-jwh="openloc"]');
+    if (locBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const path = jwhWorkLocation(JWH.data || {});
+      if (path) post('/api/open_folder', {path}).catch(err => pfToast('打开作品位置失败：' + err.message));
+      return;
+    }
+    const b = e.target.closest('[data-jwh]');
+    if (!b || !JWH.data || !JWH.data.images.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const n = JWH.data.images.length;
+    JWH.index = (JWH.index + (b.dataset.jwh === 'next' ? 1 : -1) + n) % n;
+    jbHoverRender();
+  };
+  jbHoverPosition();
+  try {
+    let d = JWH.cache.get(key);
+    if (!d) {
+      d = await api('/api/job_work_media?id=' + encodeURIComponent(a.dataset.job)
+        + '&work=' + encodeURIComponent(a.dataset.work));
+      JWH.cache.set(key, d);
+    }
+    if (seq !== JWH.seq || !a.isConnected) return;
+    if (!d.cover && img) d.cover = img.src || '';
+    JWH.data = d;
+    jbHoverRender();
+  } catch (e) {
+    if (seq === JWH.seq && p.isConnected) {
+      p.querySelector('.jwh-media').innerHTML = `<div class="jwh-empty">${esc(e.message)}</div>`;
+      jbHoverPosition();
+    }
+  }
+}
+
+function jbHoverHide(redraw = true) {
+  clearTimeout(JWH.timer);
+  JWH.timer = 0;
+  JWH.seq++;
+  const had = !!JWH.key;
+  JWH.key = '';
+  JWH.anchor = null;
+  JWH.data = null;
+  JWH.index = 0;
+  if (JWH.panel) JWH.panel.remove();
+  JWH.panel = null;
+  if (redraw && had && JB.data) {
+    const page = $('#page-jobs');
+    if (page && page.style.display !== 'none') jbDraw();
+  }
 }
 
 function jbMore(btn) {
@@ -16075,6 +16598,30 @@ function jbDraw() {
   // 侧栏「任务中心 (N)」
   const navJobs = document.querySelector('.nav[data-nav="jobs"] .nlbl');
   if (navJobs) navJobs.textContent = d.running ? `任务中心 (${d.running})` : '任务中心';
+
+  // 默认预览固定为 3 行：根据当前实际列数算 3 行能放几个（换宽度时也会跟着变）。
+  jbSyncWorksLimit();
+}
+
+function jbSyncWorksLimit() {
+  const page = document.getElementById('page-jobs');
+  if (!page || page.style.display === 'none') return;
+  const worksGrid = document.querySelector('#jList .jdworks');
+  if (!worksGrid || !worksGrid.offsetWidth) return;
+  const cols = (getComputedStyle(worksGrid).gridTemplateColumns || '').split(/\s+/).filter(Boolean).length;
+  const limit = Math.max(1, cols * 3);
+  if (limit !== JB.worksLimit) { JB.worksLimit = limit; jbDraw(); }
+}
+
+let jbWorksLimitTimer = 0;
+function jbWorksLimitSoon() {
+  clearTimeout(jbWorksLimitTimer);
+  jbWorksLimitTimer = setTimeout(jbSyncWorksLimit, 80);
+}
+window.addEventListener('resize', jbWorksLimitSoon);
+if (typeof ResizeObserver !== 'undefined') {
+  const jbListEl = document.getElementById('jList');
+  if (jbListEl) new ResizeObserver(jbWorksLimitSoon).observe(jbListEl);
 }
 
 async function jbLoad(force) {
@@ -16088,7 +16635,8 @@ async function jbLoad(force) {
     // 已经不在列表里的记录，勾选也一起清掉
     const ids = new Set((JB.data.jobs || []).map(j => j.id));
     for (const id of [...JB.sel]) if (!ids.has(id)) JB.sel.delete(id);
-    jbDraw();
+    for (const id of [...JB.worksAll]) if (!ids.has(id)) JB.worksAll.delete(id);
+    if (!JWH.key) jbDraw();
   } catch (e) { /* 轮询失败就别弹提示，下次再试 */ }
   JB.loading = false;
   if (ic) setTimeout(() => ic.classList.remove('spin'), 400);
@@ -16116,6 +16664,29 @@ function jbEnter() {
 }
 
 // ---------- 交互 ----------
+$('#jList').addEventListener('pointerover', e => {
+  const a = e.target.closest('.jw');
+  if (!a || a.contains(e.relatedTarget)) return;
+  clearTimeout(JWH.timer);
+  JWH.timer = setTimeout(() => jbHoverShow(a), 350);
+});
+$('#jList').addEventListener('pointerout', e => {
+  const a = e.target.closest('.jw');
+  if (!a || a.contains(e.relatedTarget)) return;
+  clearTimeout(JWH.timer);
+  if (e.relatedTarget && e.relatedTarget.closest('#jobWorkHover')) return;
+  JWH.timer = setTimeout(() => {
+    if (!JWH.panel || !JWH.panel.matches(':hover')) jbHoverHide();
+  }, 100);
+});
+document.addEventListener('pointerdown', e => {
+  if (!e.target.closest('.jw,#jobWorkHover')) jbHoverHide(false);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') jbHoverHide(); });
+window.addEventListener('resize', jbHoverPosition);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && nwBox) nwClose(); });
+window.addEventListener('blur', () => jbHoverHide(false));
+
 $('#jTabs').addEventListener('click', e => {
   const b = e.target.closest('.pfchip[data-s]');
   if (!b) return;
@@ -16207,6 +16778,14 @@ $('#jList').addEventListener('change', e => {
 });
 
 $('#jList').addEventListener('click', async e => {
+  // 作品缩略图：打开已经下载到本机的文件，而不是跳到抖音网页。
+  const workLink = e.target.closest('#jList .jw');
+  if (workLink) {
+    e.preventDefault();
+    e.stopPropagation();
+    await jbOpenWork(workLink.dataset.job, workLink.dataset.work);
+    return;
+  }
   // 勾选框、外链、按钮各自处理，不能触发「展开详情」
   if (e.target.closest('[data-noclick]') || e.target.closest('[data-noopen]')) return;
   const b = e.target.closest('[data-act]');
@@ -16219,6 +16798,12 @@ $('#jList').addEventListener('click', async e => {
       return;
     }
     if (act === 'more') { e.stopPropagation(); jbMore(b); return; }
+    if (act === 'worksall') {
+      e.stopPropagation();
+      if (JB.worksAll.has(b.dataset.id)) JB.worksAll.delete(b.dataset.id); else JB.worksAll.add(b.dataset.id);
+      jbDraw();
+      return;
+    }
     if (act === 'stop') {
       e.stopPropagation();
       try { await post('/api/stop', { id: b.dataset.id }); pfToast('已请求取消'); setTimeout(jbLoad, 400); }
@@ -16267,8 +16852,8 @@ function sbCard(s) {
   const on = s.enabled !== false;
   const nd = s.new_count || 0;
   const ava = s.avatar
-    ? `<img class="subava" src="${px(s.avatar, 96)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`
-    : '<div class="subava"></div>';
+    ? `<img class="subava" data-dyprof="${esc(s.sec || '')}" src="${px(s.avatar, 96)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`
+    : `<div class="subava" data-dyprof="${esc(s.sec || '')}"></div>`;
   return `<div class="subcard" data-sec="${esc(s.sec)}">
     <div class="subrow">
       ${ava}
@@ -17102,8 +17687,8 @@ function rdRow(s) {
     auto ? '' : '只记录不下载',
   ].filter(Boolean).join(' · ');
   const ava = s.avatar
-    ? `<img class="rdava" src="${px(s.avatar, 72)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`
-    : '<div class="rdava"></div>';
+    ? `<img class="rdava" data-dyprof="${esc(s.sec || '')}" src="${px(s.avatar, 72)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`
+    : `<div class="rdava" data-dyprof="${esc(s.sec || '')}"></div>`;
   return `<div class="rdrow ${on ? '' : 'off'}" data-sec="${esc(s.sec)}">
     ${ava}
     <div class="rdrowtx">

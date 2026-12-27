@@ -33,6 +33,7 @@ def _boot(msg: str) -> None:
 
 
 import atexit
+import base64
 import gzip
 import hashlib
 import http.client as httpclient
@@ -898,8 +899,8 @@ def _looks_like_cookie(v: str) -> bool:
     return True
 
 
-def set_cookie(cookie: str, clear: bool = False) -> dict:
-    """设置登录 Cookie 并重建客户端。clear=True 或空串 = 清除登录。"""
+def set_cookie(cookie: str, clear: bool = False, validate: bool = True) -> dict:
+    """设置登录 Cookie 并重建客户端；扫码登录可稍后异步校验账号资料。"""
     global _client, _cookie, _nickname
     cookie = (cookie or "").strip().replace("\n", " ").replace("\r", " ")
     if cookie and not clear and not _looks_like_cookie(cookie):
@@ -916,7 +917,10 @@ def set_cookie(cookie: str, clear: bool = False) -> dict:
         except OSError:
             pass
     if not cookie:
+        start_qr_login(prewarm=True)
         return {"logged_in": False, "valid": False, "message": "已清除登录", "nickname": ""}
+    if not validate:
+        return {"logged_in": True, "valid": True, "message": "Cookie 已保存", "nickname": ""}
     # 立即重建并自检登录态（服务端会话可能有一两秒延迟，重试 3 次）
     nickname = ""
     ok = False
@@ -974,13 +978,27 @@ def cookie_status() -> dict:
 # ---------------------------------------------------------------- 扫码登录
 
 _qr: dict = {"status": "idle", "message": ""}
-_qr_lock = threading.Lock()
-_qr_browser = None  # 当前扫码浏览器实例，重开时强杀
+_qr_lock = threading.RLock()
+_qr_browser = None
 _qr_page = None  # 当前扫码页面，重复点击时置顶用
 _qr_raise = threading.Event()  # 用户重复点击 → 轮询线程把窗口置顶
+_qr_generation = 0
+_qr_cancel = threading.Event()
+_qr_refresh = threading.Event()
 
 LOGIN_URL = "https://sso.douyin.com/get_qrcode/?service=https%3A%2F%2Fwww.douyin.com%2F&aid=6383&realm=0&language=zh&hideLogo=true"
 LOGIN_TIMEOUT = 1800  # 秒（二维码过期会自动点刷新，不再依赖 4 分钟后重来）
+
+
+def _douyin_login_profile() -> str:
+    home = Path.home()
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local")
+    elif sys.platform == "darwin":
+        base = home / "Library" / "Application Support"
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME") or home / ".local" / "share")
+    return str(base / "Keepr" / "douyin-login-profile")
 
 
 def _qr_set(**kw):
@@ -997,21 +1015,77 @@ def qr_status() -> dict:
 
 
 
-def run_qr_login(visible: bool = False) -> None:
-    """取抖音登录二维码 → 用户扫码 → 抓 Cookie。
+_qr_frame = b""
+_qr_frame_at = 0.0
+_qr_frame_lock = threading.Lock()
+_qr_inputs = queue.Queue()
 
-    visible=True 打开真正的浏览器窗口：抖音对新设备要求二次安全验证时，
-    用户能在窗口里看到并完成验证，而不是卡在「已扫码」。
-    """
-    global _qr_browser, _qr_page
-    _qr_set(status="opening", message=("正在打开抖音登录窗口…" if visible else "正在获取登录二维码…"))
+
+def qr_browser_frame(since: float = 0.0) -> tuple[bytes, float]:
+    with _qr_frame_lock:
+        if since and since == _qr_frame_at:
+            return b"", _qr_frame_at
+        return _qr_frame, _qr_frame_at
+
+
+def qr_browser_input(body: dict) -> dict:
+    action = str(body.get("action") or "")
+    if action not in ("click", "key", "text", "wheel"):
+        return {"ok": False, "error": "不支持的浏览器操作"}
+    with _qr_lock:
+        if _qr.get("status") not in ("opening", "scanning", "scanned", "confirming"):
+            return {"ok": False, "error": "登录浏览器尚未打开"}
+        generation = _qr_generation
+    _qr_inputs.put({"action": action, "generation": generation,
+                    "x": max(0, min(2000, float(body.get("x") or 0))),
+                    "y": max(0, min(2000, float(body.get("y") or 0))),
+                    "key": str(body.get("key") or "")[:40],
+                    "text": str(body.get("text") or "")[:500],
+                    "delta_y": max(-2000, min(2000, float(body.get("delta_y") or 0)))})
+    return {"ok": True}
+
+
+def _clear_qr_browser() -> None:
+    global _qr_frame, _qr_frame_at
+    with _qr_frame_lock:
+        _qr_frame = b""
+        _qr_frame_at = 0.0
+    while True:
+        try:
+            _qr_inputs.get_nowait()
+        except queue.Empty:
+            break
+
+
+def run_qr_login(visible: bool = False, generation: int = 0,
+                 cancel_event: threading.Event | None = None, embedded: bool = False) -> None:
+    """打开抖音官方登录页，用户确认后读取同一浏览器上下文的 Cookie。"""
+    global _qr_browser, _qr_page, _nickname
+    cancel_event = cancel_event or threading.Event()
+
+    def _qr_set(**kw):
+        with _qr_lock:
+            if generation == _qr_generation:
+                _qr.update(kw)
+
+    _qr_set(status="opening", mode=("embedded" if embedded else ("browser" if visible else "qrcode")),
+            message=("正在右侧加载抖音官方登录页…" if embedded else
+                     ("正在打开抖音登录窗口…" if visible else "正在获取登录二维码…")))
     cookie_str = ""
+    active_qr_token = ""
 
     def alive(vb) -> bool:
         try:
             return bool(vb.browser.is_connected())
         except Exception:  # noqa: BLE001
             return False
+
+    def clear_account_cookies(vb) -> None:
+        for name in ("sessionid", "sessionid_ss"):
+            try:
+                vb.ctx.clear_cookies(name=name)
+            except Exception:  # noqa: BLE001
+                pass
 
     def qr_src(vb) -> str:
         try:
@@ -1041,6 +1115,15 @@ def run_qr_login(visible: bool = False) -> None:
         except Exception:  # noqa: BLE001
             return ""
 
+    def qr_page_debug(vb) -> dict:
+        try:
+            return vb.page.evaluate("""() => {
+              const root = document.querySelector('#douyin_login_comp_scan_code_login_content');
+              return {url: location.href, text: ((root && root.innerText) || document.body.innerText || '').slice(0, 600)};
+            }""") or {}
+        except Exception as exc:  # noqa: BLE001
+            return {"error": f"{type(exc).__name__}: {str(exc)[:160]}"}
+
     def qr_click_refresh(vb) -> bool:
         """二维码过期时点官方组件里的「刷新」，避免从头重载整个登录页。"""
         try:
@@ -1069,45 +1152,174 @@ def run_qr_login(visible: bool = False) -> None:
                 const r = await fetch(p.url, {method: 'POST', credentials: 'include',
                   headers: {'Content-Type': p.ct || 'application/x-www-form-urlencoded'}, body: p.post || ''});
                 const t = await r.text();
-                let j; try { j = JSON.parse(t); } catch (e) { return {}; }
+                let j;
+                try { j = JSON.parse(t); }
+                catch (e) { return {_debug: {http: r.status, parse_error: String(e), prefix: t.slice(0, 120)}}; }
                 const d = (j && j.data) || {};
                 return {status: String(d.status || d.status_code || '').toLowerCase(),
-                        redirect: String(d.redirect_url || '')};
-              } catch (e) { return {}; }
+                        redirect: String(d.redirect_url || ''),
+                        token: String(d.token || ''),
+                        qrcode: String(d.qrcode || d.qrcode_index_url || ''),
+                        _debug: {http: r.status, message: (j && j.message) || '',
+                                 error_code: d.error_code ?? '', description: d.description || d.desc || '',
+                                 keys: Object.keys(d)}};
+              } catch (e) { return {_debug: {error: String(e)}}; }
             }""", pr) or {}
-        except Exception:  # noqa: BLE001
-            return {}
+        except Exception as exc:  # noqa: BLE001
+            return {"_debug": {"error": f"{type(exc).__name__}: {str(exc)[:160]}"}}
 
     try:
-        browser_ctx = (pf.visible_browser(prefer_quark=False, size=(1080, 820))
-                       if visible else pf.headless_browser(size=(460, 830)))
+        browser_ctx = (pf.headless_browser(size=(1280, 900), profile_dir=_douyin_login_profile()) if embedded else
+                       (pf.visible_browser(prefer_quark=False, size=(1080, 820))
+                        if visible else pf.headless_browser(size=(460, 830))))
         with browser_ctx as vb:
-            _qr_browser, _qr_page = vb, vb.page
+            with _qr_lock:
+                if generation == _qr_generation:
+                    _qr_browser, _qr_page = vb, vb.page
             _qr_set(page_at=time.time())
+            try:
+                frame_cdp = vb.page.context.new_cdp_session(vb.page) if embedded else None
+            except Exception:  # noqa: BLE001
+                frame_cdp = None
+
+            def capture_qr_frame() -> None:
+                global _qr_frame, _qr_frame_at
+                if not embedded:
+                    return
+                try:
+                    if frame_cdp is not None:
+                        shot = frame_cdp.send("Page.captureScreenshot", {
+                            "format": "jpeg", "quality": 78, "fromSurface": True,
+                        })
+                        frame = base64.b64decode(shot["data"])
+                    else:
+                        frame = vb.page.screenshot(type="jpeg", quality=78, timeout=6000)
+                except Exception:  # noqa: BLE001
+                    return
+                with _qr_frame_lock:
+                    if generation == _qr_generation:
+                        _qr_frame = frame
+                        _qr_frame_at = time.time()
+
+            def process_qr_inputs() -> None:
+                if not embedded:
+                    return
+                handled = False
+                while True:
+                    try:
+                        item = _qr_inputs.get_nowait()
+                    except queue.Empty:
+                        break
+                    if item["generation"] != generation:
+                        continue
+                    try:
+                        action = item["action"]
+                        if action == "click":
+                            vb.page.mouse.click(item["x"], item["y"])
+                        elif action == "wheel":
+                            vb.page.mouse.move(item["x"], item["y"])
+                            vb.page.mouse.wheel(0, item["delta_y"])
+                        elif action == "key" and item["key"]:
+                            vb.page.keyboard.press(item["key"])
+                        elif action == "text" and item["text"]:
+                            vb.page.keyboard.type(item["text"], delay=20)
+                        handled = True
+                    except Exception:  # noqa: BLE001
+                        pass
+                if handled:
+                    capture_qr_frame()
+
             poll_req = {}
+            qr_response = {}
+            qr_request = {}
             allow_extra_fetch = False    # confirmed 后临时放行 redirect_url 的 fetch
+
+            def _use_qr_token(token) -> None:
+                nonlocal active_qr_token
+                token = str(token or "")
+                if not token:
+                    return
+                active_qr_token = token
+                if poll_req:
+                    pairs = urlparse.parse_qsl(poll_req.get("post", ""), keep_blank_values=True)
+                    pairs = [(k, v) for k, v in pairs if k != "token"]
+                    pairs.insert(0, ("token", token))
+                    poll_req["post"] = urlparse.urlencode(pairs)
+                _qr_set(active_token_debug=hashlib.sha256(token.encode()).hexdigest()[:10],
+                        qr_response_at=time.time())
+
+            def _remember_qr_response(resp) -> None:
+                nonlocal active_qr_token
+                try:
+                    if "get_qrcode" not in resp.url:
+                        return
+                    req = resp.request
+                    qr_request.update(url=resp.url, method=req.method,
+                                      post=req.post_data or "",
+                                      ct=req.headers.get("content-type") or "")
+                    data = (resp.json() or {}).get("data") or {}
+                    token = str(data.get("token") or "")
+                    _use_qr_token(token)
+                    src = data.get("qrcode") or data.get("qrcode_index_url") or ""
+                    if src.startswith("iVBORw0KGgo"):
+                        src = "data:image/png;base64," + src
+                    elif src.startswith("//"):
+                        src = "https:" + src
+                    if src.startswith(("data:image/", "http://", "https://")):
+                        qr_response["src"] = src
+                        if _qr.get("status") in ("opening", "scanning"):
+                            _qr_set(status="scanning", qrimg=src, qr_at=time.time(),
+                                    message="请用抖音 App 扫一扫二维码登录")
+                except Exception:  # noqa: BLE001
+                    pass
 
             def _remember_poll(req) -> None:
                 try:
-                    if "check_qrconnect" in req.url:
-                        poll_req["url"] = req.url
-                        poll_req["post"] = req.post_data or ""
-                        poll_req["ct"] = req.headers.get("content-type") or "application/x-www-form-urlencoded"
+                    if "check_qrconnect" not in req.url:
+                        return
+                    post = req.post_data or ""
+                    token = dict(urlparse.parse_qsl(post, keep_blank_values=True)).get("token", "")
+                    if active_qr_token and token != active_qr_token:
+                        return
+                    poll_req["url"] = req.url
+                    poll_req["post"] = post
+                    poll_req["ct"] = req.headers.get("content-type") or "application/x-www-form-urlencoded"
                 except Exception:  # noqa: BLE001
                     pass
 
             try:
                 vb.page.on("request", _remember_poll)
+                vb.page.on("response", _remember_qr_response)
             except Exception:  # noqa: BLE001
                 pass
-            # 抖音首页会并发大量信息流/日志请求；登录只要 passport 接口。
-            # 把这两类之外的 xhr/fetch 直接掐掉，官方二维码弹窗能早好几秒出来。
+            if embedded:
+                try:
+                    vb.page.add_init_script("""() => {
+                      document.addEventListener('DOMContentLoaded', () => {
+                        const style = document.createElement('style');
+                        style.textContent = 'img,image{visibility:hidden}' +
+                          '#douyin_login_comp_scan_code_qrcode img,#douyin_login_comp_scan_code_qrcode image,' +
+                          '#douyin_login_comp_scan_code_avatar img,#douyin_login_comp_scan_code_avatar image{visibility:visible}';
+                        document.head.appendChild(style);
+                      }, {once: true});
+                      document.addEventListener('error', e => {
+                        if (e.target instanceof HTMLImageElement) e.target.style.visibility = 'hidden';
+                      }, true);
+                    }""")
+                except Exception:  # noqa: BLE001
+                    pass
+            # 内嵌登录只保留 passport 请求和二维码图片，拦截无关的信息流、媒体与字体。
             try:
                 def _only_passport(route):
                     req = route.request
-                    if (not visible and not allow_extra_fetch
-                            and req.resource_type in ("xhr", "fetch")
-                            and "/passport/" not in req.url):
+                    passport_xhr = (req.resource_type in ("xhr", "fetch")
+                                    and "/passport/" not in req.url)
+                    login_image = (req.resource_type == "image"
+                                   and "/passport/" not in req.url and "qrcode" not in req.url.lower())
+                    if (not allow_extra_fetch
+                            and ((embedded and (passport_xhr or login_image
+                                                or req.resource_type in ("media", "font")))
+                                 or (not visible and passport_xhr))):
                         route.abort()
                     else:
                         route.continue_()
@@ -1115,33 +1327,96 @@ def run_qr_login(visible: bool = False) -> None:
             except Exception:  # noqa: BLE001
                 pass
             try:
-                # sso 的 get_qrcode 链接会先跳一圈验证/首页，比较慢；直接打开精选页再点登录更快。
-                vb.page.goto("https://www.douyin.com/jingxuan", wait_until="commit", timeout=30000)
+                vb.page.goto("https://www.douyin.com/jingxuan",
+                             wait_until=("domcontentloaded" if embedded else "commit"), timeout=30000)
             except Exception:  # noqa: BLE001
                 pass
             _qr_set(nav_at=time.time())
-            try:
-                vb.page.wait_for_function(
-                    "() => [...document.querySelectorAll('button')].some(b => "
-                    "(b.innerText || '').trim() === '登录' && b.getBoundingClientRect().width > 0)",
-                    timeout=15000,
-                )
-                vb.page.evaluate(
-                    "() => { const b = [...document.querySelectorAll('button')].find(b => "
-                    "(b.innerText || '').trim() === '登录' && b.getBoundingClientRect().width > 0); if (b) b.click(); }"
-                )
-            except Exception:  # noqa: BLE001
-                pass
-            try:
-                vb.page.wait_for_selector('#douyin_login_comp_scan_code_login_content', state='attached', timeout=25000)
-                _qr_set(modal_at=time.time())
-            except Exception:  # noqa: BLE001
-                pass
+
+            def click_official_login() -> None:
+                vb.page.evaluate("""() => {
+                  const visible = e => { const r = e.getBoundingClientRect();
+                    return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
+                  const modal = document.querySelector('#douyin_login_comp_scan_code_login_content');
+                  if (modal && visible(modal)) return;
+                  const candidates = document.querySelectorAll('button,a,[role="button"],div,span');
+                  const el = [...candidates].find(e => e.children.length === 0
+                    && (e.innerText || '').trim() === '登录' && visible(e));
+                  if (el) el.click();
+                }""")
+
+            for attempt in range(2):
+                try:
+                    click_official_login()
+                    vb.page.wait_for_selector('#douyin_login_comp_scan_code_login_content',
+                                              state='visible', timeout=(8000 if attempt == 0 else 15000))
+                    _qr_set(status="scanning", modal_at=time.time(),
+                            message="请用抖音 App 扫描右侧二维码登录")
+                    break
+                except Exception:  # noqa: BLE001
+                    pass
+            capture_qr_frame()
+
+            def qr_fetch_new(vb) -> bool:
+                nonlocal qr_seen, refresh_guard, active_qr_token
+                if not qr_request:
+                    _qr_set(refresh_error="尚未捕获二维码请求")
+                    return False
+                try:
+                    data = vb.page.evaluate("""async (p) => {
+                      const opts = {method: p.method, credentials: 'include',
+                        headers: {'Accept': 'application/json, text/plain, */*'}};
+                      if (p.method !== 'GET' && p.method !== 'HEAD') {
+                        opts.body = p.post || '';
+                        if (p.ct) opts.headers['Content-Type'] = p.ct;
+                      }
+                      const r = await fetch(p.url, opts);
+                      const j = await r.json();
+                      return (j && j.data) || {};
+                    }""", qr_request) or {}
+                    src = data.get("qrcode") or data.get("qrcode_index_url") or ""
+                    token = str(data.get("token") or "")
+                    if src.startswith("iVBORw0KGgo"):
+                        src = "data:image/png;base64," + src
+                    elif src.startswith("//"):
+                        src = "https:" + src
+                    if not src.startswith(("data:image/", "http://", "https://")) or not token:
+                        _qr_set(refresh_error=("返回字段：" + ",".join(sorted(data.keys())) +
+                                             f"；图片={bool(src)}；token={bool(token)}；method={qr_request.get('method')}"
+                                             f"；src={str(src)[:100]}"))
+                        return False
+                    _use_qr_token(token)
+                    pairs = (urlparse.parse_qsl(poll_req.get("post", ""), keep_blank_values=True)
+                             if poll_req else
+                             urlparse.parse_qsl(urlparse.urlsplit(qr_request["url"]).query,
+                                                keep_blank_values=True))
+                    pairs = [(k, v) for k, v in pairs if k != "token"]
+                    pairs.insert(0, ("token", token))
+                    poll_req.update(
+                        url=(poll_req.get("url") or
+                             qr_request["url"].replace("get_qrcode", "check_qrconnect")),
+                        post=urlparse.urlencode(pairs),
+                        ct=poll_req.get("ct") or "application/x-www-form-urlencoded",
+                    )
+                    qr_response["src"] = src
+                    qr_seen = src
+                    refresh_guard = time.time() + 2
+                    _qr_set(status="scanning", qrimg=src, qr_at=time.time(),
+                            message="请用抖音 App 扫一扫二维码登录", refresh_error="")
+                    return True
+                except Exception as exc:  # noqa: BLE001
+                    _qr_set(refresh_error=f"{type(exc).__name__}: {str(exc)[:180]}")
+                    return False
+
             deadline = time.time() + LOGIN_TIMEOUT
-            qr_seen = ""
+            qr_seen = _qr.get("qrimg") or ""
             confirmed_nav = False
             refresh_guard = 0.0
+            next_poll_at = 0.0
+            next_frame_at = 0.0
             while time.time() < deadline:
+                if cancel_event.is_set():
+                    return
                 if _qr_raise.is_set():
                     _qr_raise.clear()
                     if visible:
@@ -1152,11 +1427,29 @@ def run_qr_login(visible: bool = False) -> None:
                 if not alive(vb):
                     _qr_set(status="closed", message="扫码会话已结束，请重试")
                     return
+                if _qr_refresh.is_set():
+                    _qr_refresh.clear()
+                    if qr_fetch_new(vb):
+                        continue
+                    if qr_click_refresh(vb):
+                        refresh_guard = time.time() + 4
+                        qr_seen = ""
+                        qr_response.clear()
+                        _qr_set(status="opening", message="正在刷新二维码…", qrimg="", qr_at=None)
+                        time.sleep(0.3)
+                        continue
+                    _qr_set(status="failed", message="二维码刷新失败，请点击刷新二维码重试")
+                    return
                 cookies = vb.cookies("https://www.douyin.com")
                 names = {c["name"]: c["value"] for c in cookies}
                 if names.get("sessionid") or names.get("sessionid_ss"):
                     cookie_str = "; ".join(f"{c['name']}={c['value']}" for c in cookies)
                     _qr_set(cookie_at=time.time())
+                    if embedded:
+                        set_cookie(cookie_str, validate=False)
+                        clear_account_cookies(vb)
+                        _qr_set(status="success", message="扫码登录成功", nickname="", success_at=time.time())
+                        return
                     break
                 try:
                     url = vb.page.url or ""
@@ -1167,17 +1460,51 @@ def run_qr_login(visible: bool = False) -> None:
                     cookie_str = "; ".join(f"{c['name']}={c['value']}" for c in cookies)
                     if "sessionid" in cookie_str:
                         _qr_set(cookie_at=time.time())
+                        if embedded:
+                            set_cookie(cookie_str, validate=False)
+                            clear_account_cookies(vb)
+                            _qr_set(status="success", message="扫码登录成功", nickname="", success_at=time.time())
+                            return
                         break
-                src = qr_src(vb)
+                src = qr_response.get("src") or qr_src(vb)
                 if src and src != qr_seen:
                     qr_seen = src
                     _qr_set(status="scanning", qrimg=src, qr_at=time.time(),
-                            message=("请用抖音 App 扫一扫二维码登录；如有安全验证，请在打开的登录窗口里完成"
-                                     if visible else "请用抖音 App 扫一扫二维码登录"))
-                if poll_req:
+                            message=("请用抖音 App 扫描右侧二维码登录；如有安全验证，请在右侧官方页面完成"
+                                     if embedded else
+                                     ("请用抖音 App 扫一扫二维码登录；如有安全验证，请在打开的登录窗口里完成"
+                                      if visible else "请用抖音 App 扫一扫二维码登录")))
+                if poll_req and not visible and time.time() >= next_poll_at:
                     got = check_qr_poll(vb, poll_req)
                     pst = str(got.get("status") or "").lower()
-                    _qr_set(poll_status=pst, poll_at=time.time())
+                    debug = dict(got.get("_debug") or {})
+                    poll_token = dict(urlparse.parse_qsl(
+                        poll_req.get("post", ""), keep_blank_values=True)).get("token", "")
+                    debug["active_token"] = (hashlib.sha256(active_qr_token.encode()).hexdigest()[:10]
+                                             if active_qr_token else "")
+                    debug["poll_token"] = (hashlib.sha256(poll_token.encode()).hexdigest()[:10]
+                                           if poll_token else "")
+                    _qr_set(poll_status=pst, poll_at=time.time(), poll_debug=debug)
+                    error_code = str(debug.get("error_code") or "")
+                    http_status = int(debug.get("http") or 0)
+                    retry_after = 10 if error_code == "7" or http_status == 429 else (4 if http_status >= 500 else 2)
+                    next_poll_at = time.time() + retry_after
+                    new_token = str(got.get("token") or "")
+                    new_src = str(got.get("qrcode") or "")
+                    if new_src.startswith("iVBORw0KGgo"):
+                        new_src = "data:image/png;base64," + new_src
+                    elif new_src.startswith("//"):
+                        new_src = "https:" + new_src
+                    if (pst == "expired" and new_token and
+                            new_src.startswith(("data:image/", "http://", "https://"))):
+                        _use_qr_token(new_token)
+                        qr_response["src"] = new_src
+                        qr_seen = new_src
+                        refresh_guard = time.time() + 2
+                        _qr_set(status="scanning", qrimg=new_src, qr_at=time.time(),
+                                poll_status="", message="请用抖音 App 扫一扫二维码登录")
+                        next_poll_at = 0.0
+                        continue
                     cur = _qr.get("status")
                     if pst in ("scanned", "2") and cur == "scanning":
                         _qr_set(status="scanned", message="已扫码，请在手机上确认登录", scanned_at=time.time())
@@ -1206,12 +1533,22 @@ def run_qr_login(visible: bool = False) -> None:
                     if qr_click_refresh(vb):
                         refresh_guard = time.time() + 4
                         qr_seen = ""
+                        qr_response.clear()
                         _qr_set(status="opening", message="二维码已过期，正在自动刷新…", qrimg="")
                         time.sleep(0.5)
                         continue
                     _qr_set(status="expired", message="二维码已失效，请重新获取")
                     return
-                if _qr.get("status") in ("scanned", "confirming"):
+                if (_qr.get("status") in ("scanned", "confirming")
+                        and time.time() - (_qr.get("page_debug_at") or 0) > 1):
+                    _qr_set(page_debug=qr_page_debug(vb), page_debug_at=time.time())
+                if embedded:
+                    process_qr_inputs()
+                    if time.time() >= next_frame_at:
+                        capture_qr_frame()
+                        next_frame_at = time.time() + 0.65
+                    time.sleep(0.12)
+                elif _qr.get("status") in ("scanned", "confirming"):
                     time.sleep(0.15)
                 else:
                     time.sleep(0.2 if poll_req else 0.5)
@@ -1219,40 +1556,68 @@ def run_qr_login(visible: bool = False) -> None:
         _qr_set(status="failed", message=f"扫码流程异常：{str(exc)[:150]}")
         return
     finally:
-        _qr_browser = None
-        _qr_page = None
+        with _qr_lock:
+            if generation == _qr_generation:
+                _qr_browser = None
+                _qr_page = None
 
     if not cookie_str or "sessionid" not in cookie_str:
         _qr_set(status="timeout", message="登录超时未完成，请重试")
         return
     _qr_set(status="confirming", message="已确认，正在完成登录…", confirming_at=time.time())
-    res = set_cookie(cookie_str)
+    set_cookie(cookie_str, validate=False)
+    _qr_set(status="success", message="扫码登录成功", nickname="", success_at=time.time())
+    # 先让界面完成登录，再在后台补齐昵称和 Cookie 校验结果。
+    ok, msg, nickname = check_login(get_client())
+    if ok and _cookie == cookie_str:
+        _nickname = nickname
     _qr_set(
-        status="success",
-        message=("扫码登录成功" + (f"，账号：{res.get('nickname')}" if res.get("nickname") else "")
-                 if res.get("valid")
-                 else f"已保存 Cookie，但校验提示：{res.get('message')}"),
-        nickname=res.get("nickname", ""),
-        success_at=time.time(),
+        message=("扫码登录成功" + (f"，账号：{nickname}" if nickname else "")
+                 if ok else f"已保存 Cookie，但校验提示：{msg}"),
+        nickname=nickname,
     )
 
 
-def start_qr_login(prewarm: bool = False) -> dict:
-    # 现在默认用可见的 Chromium 窗口登录（能完成抖音二次验证）；不再预热，
-    # 否则页面一打开就会弹窗口。只有用户主动点击登录才启动。
-    if prewarm:
-        return {"started": False, "status": "idle", "prewarm": True}
+def start_qr_login(prewarm: bool = False, refresh: bool = False) -> dict:
+    # 官方页面在后台 Chromium 中运行，画面和操作都留在 Keepr 右侧内容区。
+    global _qr_generation, _qr_cancel
     with _qr_lock:
         if _qr.get("status") in ("opening", "scanning", "scanned", "confirming"):
             _qr_raise.set()
-            return {"started": False, "status": _qr["status"], "raised": True}
-    _qr_set(status="opening", message="正在获取登录二维码…",
+            return {"started": False, "status": _qr["status"], "raised": True,
+                    "refreshed": refresh}
+        _qr_refresh.clear()
+        _qr_generation += 1
+        generation = _qr_generation
+        previous_cancel = _qr_cancel
+        _qr_cancel = threading.Event()
+        cancel_event = _qr_cancel
+    previous_cancel.set()
+    _clear_qr_browser()
+    _qr_set(status="opening", mode="embedded", message="正在右侧加载抖音官方登录页…",
             started_at=time.time(), page_at=None, nav_at=None, modal_at=None, simplified_at=None,
-            qrimg="", qr_at=None, poll_status="", poll_at=None,
+            qrimg="", qr_at=None, poll_status="", poll_at=None, poll_debug={},
+            active_token_debug="", qr_response_at=None,
+            page_debug={}, page_debug_at=None,
             scanned_at=None, confirmed_at=None, confirming_at=None, redirected_at=None,
-            cookie_at=None, success_at=None)
-    threading.Thread(target=run_qr_login, kwargs={"visible": True}, daemon=True).start()
-    return {"started": True, "status": "opening"}
+            cookie_at=None, success_at=None, nickname="", refresh_error="")
+    threading.Thread(target=run_qr_login,
+                     kwargs={"visible": True, "generation": generation,
+                             "cancel_event": cancel_event, "embedded": True}, daemon=True).start()
+    return {"started": True, "status": "opening", "refreshed": refresh, "prewarm": prewarm}
+
+
+def cancel_qr_login() -> dict:
+    global _qr_generation
+    with _qr_lock:
+        _qr_generation += 1
+        _qr_cancel.set()
+        _qr_refresh.clear()
+        _qr_raise.clear()
+        _qr.update(status="idle", mode="", message="", qrimg="", qr_at=None,
+                   poll_status="", poll_at=None, poll_debug={})
+    _clear_qr_browser()
+    return {"ok": True}
 
 
 # ---------------------------------------------------------------- 收藏 / 喜欢
@@ -1284,6 +1649,8 @@ def me_info() -> dict:
 
     没登录不报错，返回 logged_in=False，前端据此显示「未登录」。
     """
+    if not _cookie:
+        return {"logged_in": False}
     from urllib.parse import quote
     try:
         me = _web_get_json(f"user/profile/self/?{WEB_COMMON}").get("user") or {}
@@ -3378,7 +3745,7 @@ def load_works_cache() -> None:
                 if d.get("items") and ver >= WORKS_VER:
                     WORKS_CACHE[f.stem] = {"ts": float(d.get("ts") or 0),
                                            "items": d["items"], "v": ver,
-                                           "partial": bool(d.get("partial"))}
+                                           "partial": bool(d.get("partial", True))}
                 elif ver < WORKS_VER:
                     # 旧版本缓存没有完整档位表（选不到最高画质）→ 直接删掉，下次抓取会自动重建
                     try:
@@ -3624,6 +3991,7 @@ class Job:
         self.status = "listing" if list_sec else "running"
         self.current = ""
         self.started = time.time()
+        self.finished = 0.0
         self.stop_flag = False
         self.items: dict[str, str] = {i: "pending" for i in ids}
         self.saved_files: list[str] = []      # 下载成功的文件路径（博客自动转写用）
@@ -3639,6 +4007,10 @@ class Job:
             done = sum(1 for v in self.items.values() if v in ("done", "skipped", "error"))
             skipped = sum(1 for v in self.items.values() if v == "skipped")
             total = self.total or len(self.items)
+            now = time.time()
+            if self.status not in ("listing", "running", "cooling", "stopping") and not self.finished:
+                self.finished = now
+            end = now if self.status in ("listing", "running", "cooling", "stopping") else self.finished
             return {
                 "id": self.id,
                 "total": total,
@@ -3648,7 +4020,7 @@ class Job:
                 "errors": self.errors[-20:],
                 "status": self.status,
                 "current": self.current,
-                "elapsed": round(time.time() - self.started, 1),
+                "elapsed": round(max(0, end - self.started), 1),
                 "items": dict(self.items),
                 "cooldown": cd,
                 "risk_hits": th.get("hits", 0) if th else 0,
@@ -3656,11 +4028,114 @@ class Job:
 
 
 JOBS: dict[str, Job] = {}
+JOBS_FILE = Path(__file__).resolve().parent / "download_jobs.json"
+JOBS_SAVE_LIMIT = 60
+_JOBS_FILE_LOCK = threading.Lock()
+_JOBS_LAST_SAVE = ""
+_RESTORED_WORK_META: dict[str, dict] = {}
+
+
+def _download_job_record(job: Job) -> dict:
+    snap = job.snapshot()
+    meta = _work_meta_map()
+    media = {}
+    for wid in job.items:
+        it = meta.get(wid) or {}
+        media[wid] = {k: it.get(k) for k in ("id", "kind", "desc", "cover", "v", "i")
+                      if it.get(k)}
+    return {
+        "id": job.id, "root": job.root, "author": job.author,
+        "list_sec": job.list_sec, "authors": job.authors,
+        "layout": job.layout, "with_cover": job.with_cover,
+        "with_music": job.with_music, "source": job.source,
+        "total": snap["total"], "items": snap["items"],
+        "bytes": snap["bytes"], "errors": snap["errors"],
+        "status": snap["status"], "current": snap["current"],
+        "started": job.started, "finished": job.finished,
+        "auto": bool(getattr(job, "auto", False)),
+        "dropped": int(getattr(job, "dropped", 0) or 0),
+        "media": media,
+    }
+
+
+def save_download_jobs(force: bool = False) -> None:
+    """原子保存下载历史；内容没变时不重复写盘。"""
+    global _JOBS_LAST_SAVE
+    rows = sorted(JOBS.values(), key=lambda j: getattr(j, "started", 0), reverse=True)
+    data = {"v": 1, "jobs": [_download_job_record(j) for j in rows[:JOBS_SAVE_LIMIT]]}
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    with _JOBS_FILE_LOCK:
+        if not force and payload == _JOBS_LAST_SAVE:
+            return
+        try:
+            tmp = JOBS_FILE.with_suffix(".json.tmp")
+            tmp.write_text(payload, encoding="utf-8")
+            os.replace(tmp, JOBS_FILE)
+            _JOBS_LAST_SAVE = payload
+        except OSError:
+            pass
+
+
+def load_download_jobs() -> int:
+    """恢复下载历史；重启前未完成的任务只保留现场，不伪装成仍在运行。"""
+    global _JOBS_LAST_SAVE
+    try:
+        data = json.loads(JOBS_FILE.read_text(encoding="utf-8"))
+        records = data.get("jobs") if isinstance(data, dict) else []
+    except (OSError, ValueError, TypeError):
+        return 0
+    restored = 0
+    for d in records or []:
+        if not isinstance(d, dict) or not d.get("id"):
+            continue
+        try:
+            items = d.get("items") if isinstance(d.get("items"), dict) else {}
+            job = Job(list(items), str(d.get("root") or ""), str(d.get("author") or ""),
+                      str(d.get("list_sec") or ""),
+                      authors=d.get("authors") if isinstance(d.get("authors"), dict) else {},
+                      layout=str(d.get("layout") or "flat"),
+                      with_cover=bool(d.get("with_cover")), with_music=bool(d.get("with_music")),
+                      source=str(d.get("source") or "manual"))
+            job.id = str(d["id"])
+            if job.id in JOBS:
+                continue
+            job.total = int(d.get("total") or len(items))
+            job.items = {str(k): str(v) for k, v in items.items()}
+            job.bytes = int(d.get("bytes") or 0)
+            job.errors = [str(x) for x in (d.get("errors") or [])]
+            job.status = str(d.get("status") or "done_with_errors")
+            job.current = str(d.get("current") or "")
+            job.started = float(d.get("started") or time.time())
+            job.finished = float(d.get("finished") or 0)
+            job.auto = bool(d.get("auto"))
+            job.dropped = int(d.get("dropped") or 0)
+            if job.status in ("listing", "running", "cooling", "stopping"):
+                job.status = "done_with_errors"
+                job.current = "服务重启，下载已中断；已保存的文件不受影响"
+                job.errors.append("服务重启导致任务中断，可重新提交下载。")
+                job.finished = job.finished or time.time()
+                job.stop_flag = True
+            media = d.get("media") if isinstance(d.get("media"), dict) else {}
+            for wid, item in media.items():
+                if isinstance(item, dict):
+                    _RESTORED_WORK_META.setdefault(str(wid), item)
+            JOBS[job.id] = job
+            restored += 1
+        except (TypeError, ValueError, OSError):
+            continue
+    _JOBS_LAST_SAVE = ""
+    return restored
+
+
+def _download_jobs_save_loop() -> None:
+    while True:
+        save_download_jobs()
+        time.sleep(2)
 
 
 def _work_meta_map() -> dict[str, dict]:
-    """作品 id → 作品信息（标题/封面/类型），从作品缓存里凑一份，给任务详情用。"""
-    m: dict[str, dict] = {}
+    """作品 id → 作品信息，合并实时缓存与下载历史里的持久副本。"""
+    m: dict[str, dict] = dict(_RESTORED_WORK_META)
     for c in list(WORKS_CACHE.values()):
         for it in c.get("items") or []:
             wid = it.get("id")
@@ -3670,11 +4145,31 @@ def _work_meta_map() -> dict[str, dict]:
 
 
 def jobs_list(limit: int = 60) -> dict:
-    """任务页：把内存里还留着的下载任务按开始时间倒序列出来。
-
-    注意 JOBS 只活在进程里 —— 服务重启过就没了，页面上要说明这一点。
-    """
+    """任务页：按开始时间倒序列出下载任务，历史记录由后台线程持久保存。"""
     meta = _work_meta_map()
+    # 任务里只存了作者的 sec/昵称；头像从关注缓存 / 头像缓存补出来，
+    # 这样任务中心显示主播的真实头像，而不是用昵称首字占位。
+    follow_users = ((FOLLOW_ALL.get("data") or {}).get("users") or [])
+    follow_avatars = {str(u.get("sec_uid") or ""): (u.get("avatar") or "") for u in follow_users}
+    follow_name_avatars = {str(u.get("nickname") or ""): (u.get("avatar") or "") for u in follow_users}
+    try:
+        with LIB_AVATARS_LOCK:
+            lib_avatars = {str(k): str((v or {}).get("avatar") or "") for k, v in LIB_AVATARS.items()}
+    except Exception:  # noqa: BLE001
+        lib_avatars = {}
+    try:
+        with _DOUYIN_PROFILE_CARD_LOCK:
+            profile_avatars = {str(k): str((v[1] or {}).get("avatar") or "")
+                               for k, v in _DOUYIN_PROFILE_CARD_CACHE.items() if v and len(v) > 1}
+    except Exception:  # noqa: BLE001
+        profile_avatars = {}
+
+    def job_avatar(sec: str, author: str) -> str:
+        sec = str(sec or "").strip()
+        author = str(author or "").strip()
+        return (follow_avatars.get(sec) or profile_avatars.get(sec)
+                or follow_name_avatars.get(author) or lib_avatars.get(author) or "")
+
     rows = []
     for job in list(JOBS.values()):
         snap = job.snapshot()
@@ -3695,6 +4190,10 @@ def jobs_list(limit: int = 60) -> dict:
         if not authors:
             authors["_"] = {"sec": job.list_sec or "", "author": job.author or "",
                             "count": total}
+        for a in authors.values():
+            av = job_avatar(a.get("sec") or "", a.get("author") or "")
+            if av:
+                a["avatar"] = av
 
         # 逐条明细：状态 + 标题 + 封面（没缓存到就只给 id）
         detail = []
@@ -3771,6 +4270,57 @@ def jobs_list(limit: int = 60) -> dict:
     }
 
 
+def job_work_media(job_id: str, work_id: str) -> dict:
+    job = JOBS.get((job_id or "").strip())
+    if not job:
+        raise dy.DouyinError("任务已不存在，请刷新任务中心")
+    work_id = (work_id or "").strip()
+    if work_id not in job.items:
+        raise dy.DouyinError("这个作品不在当前任务里")
+    item = _work_meta_map().get(work_id) or {}
+    kind = item.get("kind") or "video"
+    video = ""
+    images = []
+    lives = []
+    rel = load_saved_index(job.root).get(work_id) or ""
+    try:
+        root = Path(job.root).resolve()
+        target = None
+        if rel:
+            candidate = (root / rel).resolve()
+            if candidate == root or root in candidate.parents:
+                target = candidate
+        if target is None:
+            # 旧版文件没有进 .dydl-index（文件名是「文案_作品ID」），
+            # 但任务照样会把它标成 skipped。按作品 ID 回找磁盘上的那个文件。
+            for candidate in root.rglob(f"*{work_id}*"):
+                if candidate.is_file() and aweme_id_of(candidate.name) == work_id:
+                    target = candidate.resolve()
+                    break
+        if target is not None:
+            files = sorted(target.iterdir()) if target.is_dir() else [target]
+            image_exts = {".jpg", ".jpeg", ".png", ".webp"}
+            video_exts = {".mp4", ".mov", ".m4v"}
+            local_images = [str(p) for p in files if p.is_file() and p.suffix.lower() in image_exts]
+            local_videos = [str(p) for p in files if p.is_file() and p.suffix.lower() in video_exts]
+            if local_images:
+                images = local_images
+                # 实况图的动态轨与静帧同序号：01.jpeg → 01_live.mp4。
+                for im in local_images:
+                    lp = Path(im).with_name(Path(im).stem + "_live.mp4")
+                    lives.append(str(lp) if lp.is_file() else "")
+            if local_videos:
+                video = local_videos[0]
+    except OSError:
+        pass
+    if not video:
+        video = next(iter(item.get("v") or []), "")
+    if not images:
+        images = list(item.get("i") or [])
+    return {"id": work_id, "kind": kind, "video": video,
+            "images": images[:40], "lives": lives[:40], "cover": item.get("cover") or ""}
+
+
 def job_delete(job_id: str) -> dict:
     """从任务列表里删掉一条（只删记录，不动已下载的文件）。跑着的任务要先取消。"""
     jid = (job_id or "").strip()
@@ -3779,10 +4329,11 @@ def job_delete(job_id: str) -> dict:
         if jid in MEDIA_JOBS and MEDIA_JOBS[jid].get("status") != "running":
             MEDIA_JOBS.pop(jid, None)
             return {"ok": True, "id": jid}
-        return {"ok": False, "error": "任务不存在（可能已经删过或服务重启过）"}
+        return {"ok": False, "error": "任务不存在（可能已经删过）"}
     if job.status in ("listing", "running", "cooling", "stopping"):
         raise dy.DouyinError("这个任务还在下载，先点「取消」再删除")
     JOBS.pop(job.id, None)
+    save_download_jobs(force=True)
     return {"ok": True, "id": job.id}
 
 
@@ -3808,6 +4359,28 @@ def open_in_file_manager(path: str) -> dict:
         except (FileNotFoundError, OSError):
             continue
     raise dy.DouyinError(f"打不开目录：系统里没找到可用的文件管理器命令（{cmds[0][0]}）")
+
+
+def open_saved_file(path: str) -> dict:
+    """用系统默认程序打开一个已下载的作品文件（不是原作品网页）。"""
+    p = Path(str(path or "").strip()).expanduser()
+    if not p.exists():
+        raise dy.DouyinError(f"文件不存在：{p}")
+    if p.is_dir():
+        return open_in_file_manager(str(p))
+    if os.name == "nt":
+        os.startfile(str(p))  # noqa: S606 (Windows 专用)
+        return {"ok": True, "path": str(p)}
+    cmds = [["open", str(p)]] if sys.platform == "darwin" else [
+        ["xdg-open", str(p)], ["gio", "open", str(p)], ["kde-open", str(p)]
+    ]
+    for cmd in cmds:
+        try:
+            subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return {"ok": True, "path": str(p)}
+        except (FileNotFoundError, OSError):
+            continue
+    raise dy.DouyinError(f"打不开文件：系统里没找到默认打开程序（{cmds[0][0]}）")
 
 
 def run_job(job: Job) -> None:
@@ -3908,7 +4481,8 @@ def run_job(job: Job) -> None:
                             c["ts"] = time.time()
                             save_works_cache(sec)
                     else:
-                        WORKS_CACHE[sec] = {"ts": time.time(), "items": list(batch), "v": WORKS_VER}
+                        WORKS_CACHE[sec] = {"ts": time.time(), "items": list(batch), "v": WORKS_VER,
+                                            "partial": bool(page.get("has_more"))}
                         save_works_cache(sec)
                 except Exception:  # noqa: BLE001
                     pass
@@ -3989,7 +4563,8 @@ def run_job(job: Job) -> None:
                                 save_works_cache(sec)
                         else:
                             WORKS_CACHE[sec] = {"ts": time.time(),
-                                                "items": list(page_items), "v": WORKS_VER}
+                                                "items": list(page_items), "v": WORKS_VER,
+                                                "partial": bool(page.get("has_more"))}
                             save_works_cache(sec)
                     except Exception:  # noqa: BLE001
                         pass
@@ -4227,8 +4802,9 @@ def run_job(job: Job) -> None:
             with job.lock:
                 job.items[aweme_id] = "error"
                 job.errors.append(f"{aweme_id}: {exc}")
-            if "不在该作者的可下载列表" in msg:
-                permanent.add(aweme_id)  # 已删除/私密，重试也没用
+            if ("不在该作者的可下载列表" in msg
+                    or any(k in msg for k in ("Permission denied", "WinError 5", "Read-only file system"))):
+                permanent.add(aweme_id)  # 作品不可下载或本地目录不可写，重试也不会改变结果
             elif is_risk_err(exc):
                 cool_down(msg)
                 maybe_switch_exit(msg)     # 顺手换个出口，别一直卡在直连上重试
@@ -4321,6 +4897,7 @@ def run_job(job: Job) -> None:
                 print(f"[下载] 剔掉「谁更新了」缓存里 {r['dropped']} 个已下好的作品", flush=True)
     except Exception:  # noqa: BLE001
         pass
+    save_download_jobs(force=True)
 
 
 def start_job(ids: list[str], root: str, author: str, list_sec: str = "") -> Job:
@@ -4763,6 +5340,17 @@ def start_batch_download(tasks: list[dict], root: str, auto: bool = False,
                       "author": str(t.get("author") or "").strip()})
     if not clean:
         raise dy.DouyinError("没有选中任何作品")
+    root = (root or "").strip()
+    if not root:
+        raise dy.DouyinError("请先选择下载目录")
+    try:
+        root_path = Path(root).expanduser()
+        root_path.mkdir(parents=True, exist_ok=True)
+        if not root_path.is_dir() or not os.access(root_path, os.W_OK):
+            raise OSError("目录没有写入权限")
+    except OSError as exc:
+        raise dy.DouyinError(f"下载目录不可用：{root}（{exc}）。请重新选择保存位置") from exc
+    root = str(root_path)
     # 同一批作品已经在下载了就别再开一个任务，否则两边会互相抢文件
     busy = busy_work_ids()
     fresh = [t for t in clean if t["id"] not in busy]
@@ -4777,6 +5365,117 @@ def start_batch_download(tasks: list[dict], root: str, auto: bool = False,
     job.auto = bool(auto)          # 关注页「提交任务」来的，列表里标「自动」
     JOBS[job.id] = job
     job.worker = threading.Thread(target=run_job, args=(job,), daemon=True)
+    job.worker.start()
+    return job
+
+
+def _prepare_follow_download(job: Job, users: list[dict], limit: int,
+                             want_video: bool, want_image: bool, skip: bool) -> None:
+    try:
+        existing = scanned_ids(job.root) if skip else set()
+        need = 0 if limit >= 100000 else min(limit * 2 + 20, 300)
+        lists: list[list[dict]] = [[] for _ in users]
+        from concurrent.futures import ThreadPoolExecutor
+
+        def load_one(index: int) -> None:
+            u = users[index]
+            lists[index] = works_all(u["sec"], limit=need).get("items") or []
+
+        with ThreadPoolExecutor(max_workers=min(3, len(users))) as pool:
+            futures = [pool.submit(load_one, i) for i in range(len(users))]
+            for i, future in enumerate(futures):
+                if job.stop_flag:
+                    job.status = "stopped"
+                    return
+                future.result()
+                job.current = f"正在读取作品列表 {i + 1}/{len(users)}"
+
+        tasks = []
+        for i, u in enumerate(users):
+            picked = sorted(lists[i], key=lambda it: it.get("create_time") or 0,
+                            reverse=True)[:limit]
+            for item in picked:
+                is_image = item.get("kind") in ("images", "image")
+                if is_image and not want_image:
+                    continue
+                if not is_image and not want_video:
+                    continue
+                wid = str(item.get("id") or "")
+                if not wid or wid in existing:
+                    continue
+                tasks.append({"id": wid, "sec": u["sec"], "author": u.get("author") or ""})
+
+        busy = busy_work_ids()
+        fresh = [t for t in tasks if t["id"] not in busy]
+        job.dropped = len(tasks) - len(fresh)
+        job.existing_count = sum(
+            1 for items in lists for item in items if str(item.get("id") or "") in existing)
+        if not fresh:
+            job.total = 0
+            job.items = {}
+            job.status = "done"
+            job.current = "没有需要下载的新作品" if skip else "没有匹配的作品"
+            return
+
+        job.ids = [t["id"] for t in fresh]
+        job.items = {t["id"]: "pending" for t in fresh}
+        job.total = len(fresh)
+        job.authors = {t["id"]: t for t in fresh}
+        job.current = ""
+        job.status = "running"
+        for u in users:
+            if u.get("uid"):
+                try:
+                    following_edit(u["uid"], submitted=True)
+                except Exception:  # noqa: BLE001
+                    pass
+        run_job(job)
+    except Exception as exc:  # noqa: BLE001
+        job.errors.append(f"准备下载任务失败：{exc}")
+        job.current = ""
+        job.status = "done_with_errors"
+
+
+def start_follow_download(users: list[dict], root: str, limit: int,
+                          want_video: bool, want_image: bool, skip: bool,
+                          with_cover: bool = False, with_music: bool = False) -> Job:
+    clean = []
+    seen = set()
+    for u in users or []:
+        sec = str(u.get("sec") or "").strip()
+        if not sec or sec in seen:
+            continue
+        seen.add(sec)
+        clean.append({"uid": str(u.get("uid") or "").strip(), "sec": sec,
+                      "author": str(u.get("author") or "").strip()})
+    if not clean:
+        raise dy.DouyinError("没有找到可提交的作者")
+    if not want_video and not want_image:
+        raise dy.DouyinError("至少选一种内容类型")
+    root = (root or "").strip()
+    if not root:
+        raise dy.DouyinError("请先选择下载目录")
+    try:
+        root_path = Path(root).expanduser()
+        root_path.mkdir(parents=True, exist_ok=True)
+        if not root_path.is_dir() or not os.access(root_path, os.W_OK):
+            raise OSError("目录没有写入权限")
+    except OSError as exc:
+        raise dy.DouyinError(f"下载目录不可用：{root}（{exc}）。请重新选择保存位置") from exc
+
+    job = Job([], str(root_path), "", authors={}, layout="dir",
+              with_cover=with_cover, with_music=with_music, source="follow")
+    job.status = "listing"
+    job.total = 0
+    job.auto = True
+    job.current = "正在准备作品列表…"
+    job.dropped = 0
+    job.existing_count = 0
+    JOBS[job.id] = job
+    job.worker = threading.Thread(
+        target=_prepare_follow_download,
+        args=(job, clean, max(1, min(100000, int(limit))), want_video, want_image, skip),
+        daemon=True)
     job.worker.start()
     return job
 
@@ -5734,6 +6433,22 @@ def scan_live_library(root: str) -> dict:
     total = sum(a["count"] for a in authors)
     total_size = sum(a["size"] for a in authors)
     authors.sort(key=lambda a: -a["latest"])
+    # 主播头像：录像目录名就是主播昵称，可以从关注缓存里按昵称补真实头像/sec。
+    try:
+        with FOLLOW_ALL_LOCK:
+            _fu = list((FOLLOW_ALL.get("data") or {}).get("users") or [])
+        _by_name = {str(u.get("nickname") or "").strip(): u for u in _fu if u.get("nickname")}
+        for a in authors:
+            for nm in [a.get("name")] + list(a.get("aliases") or []):
+                u = _by_name.get(str(nm or "").strip())
+                if u:
+                    if u.get("avatar"):
+                        a["avatar"] = u.get("avatar") or ""
+                    if u.get("sec_uid"):
+                        a["sec"] = u.get("sec_uid") or ""
+                    break
+    except Exception:  # noqa: BLE001
+        pass
     # 还要补转码的：.flv 且当前没在录
     pending = [f["path"] for a in authors for f in a["files"]
                if f["path"].lower().endswith(".flv") and not f["recording"]]
@@ -6990,7 +7705,8 @@ def run_lib_updates(job: dict) -> None:
                             c["ts"] = time.time()
                             save_works_cache(sec)
                     else:
-                        WORKS_CACHE[sec] = {"ts": time.time(), "items": list(batch), "v": WORKS_VER}
+                        WORKS_CACHE[sec] = {"ts": time.time(), "items": list(batch), "v": WORKS_VER,
+                                            "partial": bool(page.get("has_more"))}
                         save_works_cache(sec)
                 except Exception:  # noqa: BLE001
                     pass
@@ -8679,6 +9395,9 @@ def follow_live(force: bool = False, max_pages: int = 90, quick: bool = False) -
         前端看到 refreshing=true 就轮询，几秒后自动更新成新的
       - 完全没有缓存（第一次）→ 同步等这一轮（只能等）
     """
+    if not _cookie:
+        return {"logged_in": False, "items": [], "refreshing": False,
+                "me": "", "following": 0, "pages": 0, "scanned": 0, "scanned_all": 0}
     with FOLLOW_LOCK:
         data = FOLLOW_CACHE.get("data")
         age = (time.time() - FOLLOW_CACHE.get("ts", 0)) if FOLLOW_CACHE.get("ts") else None
@@ -11139,6 +11858,17 @@ FOLLOW_ALL_MIN = 120         # 手动刷新最小间隔，防止狂点把接口�
 
 FOLLOW_ALL: dict = {"ts": 0.0, "data": None, "busy": False, "err": "", "done": None}
 FOLLOW_ALL_LOCK = threading.Lock()
+FOLLOW_ALL_FILE_LOCK = threading.Lock()
+
+
+def _follow_all_write(snapshot: str) -> None:
+    try:
+        with FOLLOW_ALL_FILE_LOCK:
+            tmp = FOLLOW_ALL_FILE.with_suffix(".json.tmp")
+            tmp.write_text(snapshot, encoding="utf-8")
+            os.replace(tmp, FOLLOW_ALL_FILE)
+    except OSError:
+        pass
 
 
 def _avatar_300(obj) -> str:
@@ -11319,6 +12049,9 @@ def following_all(force: bool = False, wait: bool = True) -> dict:
 
     force：用户点了「刷新」；距离上次不足 FOLLOW_ALL_MIN 秒就忽略，避免连点打爆接口。
     """
+    if not _cookie:
+        return {"logged_in": False, "users": [], "gone": [], "ts": 0,
+                "refreshing": False, "age": 0, "stale": False, "err": ""}
     with FOLLOW_ALL_LOCK:
         data = FOLLOW_ALL["data"]
         age = time.time() - FOLLOW_ALL["ts"] if FOLLOW_ALL["ts"] else 1e9
@@ -12744,13 +13477,33 @@ class Handler(BaseHTTPRequestHandler):
                     for s in subs:
                         ids.update(scanned_ids(root + "/" + s))
                 self._json({"ids": sorted(ids)})
+            elif q.path == "/api/qrweb/frame":
+                try:
+                    since = float(self._query().get("at") or 0)
+                except ValueError:
+                    since = 0.0
+                frame, frame_at = qr_browser_frame(since)
+                if frame:
+                    self._send(200, "image/jpeg", frame,
+                               {"Cache-Control": "no-store", "X-Keepr-Frame": str(frame_at)})
+                else:
+                    self._send(204, "image/jpeg", b"", {"Cache-Control": "no-store"})
             elif q.path == "/api/qrstatus":
                 self._json(qr_status())
+            elif q.path == "/api/qrcancel":
+                result = cancel_qr_login()
+                if self._query().get("redirect") == "1":
+                    self._send(303, "text/plain; charset=utf-8", b"", {"Location": "/"})
+                else:
+                    self._json(result)
             elif q.path == "/api/job":
                 job = JOBS.get(self._query().get("id", ""))
                 self._json(job.snapshot() if job else {"error": "no job"})
             elif q.path == "/api/jobs":
                 self._json(jobs_list())
+            elif q.path == "/api/job_work_media":
+                qq = self._query()
+                self._json(job_work_media(qq.get("id", ""), qq.get("work", "")))
             elif q.path == "/api/library":
                 qq = self._query()
                 raw, gz = library_payload(qq.get("root", ""), force=qq.get("force") == "1")
@@ -12867,10 +13620,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
             elif q.path == "/api/live_list":
                 items = [r.snapshot() for r in LIVES.values()]
-                seen = {str(x.get("id") or "") for x in items}
-                with LIVE_HISTORY_LOCK:
-                    items.extend(dict(v) for k, v in LIVE_HISTORY.items() if k not in seen)
-                self._json({"items": items})
+                if _cookie:
+                    seen = {str(x.get("id") or "") for x in items}
+                    with LIVE_HISTORY_LOCK:
+                        items.extend(dict(v) for k, v in LIVE_HISTORY.items() if k not in seen)
+                self._json({"items": items, "logged_in": bool(_cookie)})
             elif q.path == "/api/live_job":
                 rec = LIVES.get(self._query().get("id", ""))
                 self._json(rec.snapshot() if rec else {"error": "no job"})
@@ -13189,6 +13943,17 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(drop_lib_updates(body.get("ids") or []))
             elif path == "/api/lib_updates_stop":
                 self._json(lib_updates_stop((body.get("id") or "").strip()))
+            elif path == "/api/follow_download":
+                try:
+                    limit = int(body.get("limit") or 20)
+                except (TypeError, ValueError):
+                    limit = 20
+                job = start_follow_download(
+                    body.get("users") or [], (body.get("root") or "").strip(), limit,
+                    bool(body.get("want_video")), bool(body.get("want_image")),
+                    bool(body.get("skip")), with_cover=bool(body.get("with_cover")),
+                    with_music=bool(body.get("with_music")))
+                self._json({"job_id": job.id, "preparing": True})
             elif path == "/api/batch_download":
                 root = (body.get("root") or "").strip()
                 if not root:
@@ -13233,7 +13998,11 @@ class Handler(BaseHTTPRequestHandler):
                     str(body.get("dir") or ""), str(body.get("root") or ""),
                     int(body.get("limit") or 3000)))
             elif path == "/api/qrstart":
-                self._json(start_qr_login(bool(body.get("prewarm"))))
+                self._json(start_qr_login(bool(body.get("prewarm")), bool(body.get("refresh"))))
+            elif path == "/api/qrweb/input":
+                self._json(qr_browser_input(body))
+            elif path == "/api/qrcancel":
+                self._json(cancel_qr_login())
             elif path == "/api/loadall":
                 sec_uid = (body.get("sec_uid") or "").strip()
                 if not sec_uid:
@@ -13296,6 +14065,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(browse_dir(str(body.get("path") or "")))
             elif path == "/api/open_folder":
                 self._json(open_in_file_manager(str(body.get("path") or "")))
+            elif path == "/api/open_file":
+                self._json(open_saved_file(str(body.get("path") or "")))
             elif path == "/api/all_ids":
                 self._json({"ids": fetch_all_ids(body.get("sec_uid", ""))})
             elif path == "/api/live_resolve":
@@ -13793,7 +14564,8 @@ def main() -> int:
         pass                      # 目录已存在（某些沙箱里 exist_ok=True 不生效，会抛 EEXIST）
     THUMB_DIR.mkdir(parents=True, exist_ok=True)
     load_works_cache()
-    _boot("  已载入作品缓存")
+    restored_jobs = load_download_jobs()
+    _boot(f"  已载入作品缓存与 {restored_jobs} 条下载历史")
     _load_cookie()                    # 启动即恢复上次的登录态，扫码一次之后就不用再扫
     _load_follow_all()                # 「关注人」页先拿上次的名单垫上，不用干等重扫
     _follow_cache_load()              # 关注直播的扫描结果（重启后点「录制」不用重扫）
@@ -13832,10 +14604,12 @@ def main() -> int:
             pass
         return 1
 
+    threading.Thread(target=_download_jobs_save_loop, daemon=True).start()
     _blog_start()
     start_keepalive()                 # 后台每小时续期一次登录态
-    # 启动就在后台把扫码二维码预热好（无窗口）。用户点扫码/切换账号时直接显示，不用等官方页面加载。
-    threading.Thread(target=lambda: start_qr_login(prewarm=True), daemon=True).start()
+    # 仅未保存登录态时提前取码；已登录时不创建多余的后台浏览器。
+    if not _cookie:
+        threading.Thread(target=lambda: start_qr_login(prewarm=True), daemon=True).start()
     _boot("=" * 52)
     _boot(f"  抖音视频/图集下载器已启动：{url}")
     _boot("  这个黑窗口别关，关掉就等于退出下载器。")
@@ -13867,6 +14641,7 @@ def main() -> int:
     except KeyboardInterrupt:
         print("\n已退出")
     finally:
+        save_download_jobs(force=True)
         try:
             pxc.CORE.stop()          # 别把 mihomo 留在后台
         except Exception:  # noqa: BLE001

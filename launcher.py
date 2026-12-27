@@ -311,12 +311,23 @@ def _control(op: str) -> int:
 
 
 def _chromium_app_command(url: str) -> list[str] | None:
-    if os.name != "nt":
+    if os.name == "nt":
+        candidates = sorted(
+            _BUNDLED_BROWSERS.glob("chromium-*/chrome-win64/chrome.exe"),
+            reverse=True,
+        )
+    elif sys.platform == "darwin":
+        cache = Path.home() / "Library" / "Caches" / "ms-playwright"
+        candidates = [Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")]
+        for pattern in (
+            "chromium-*/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+            "chromium-*/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+            "chromium-*/chrome-mac/Chromium.app/Contents/MacOS/Chromium",
+        ):
+            candidates.extend(sorted(cache.glob(pattern), reverse=True))
+            candidates.extend(sorted(_BUNDLED_BROWSERS.glob(pattern), reverse=True))
+    else:
         return None
-    candidates = sorted(
-        _BUNDLED_BROWSERS.glob("chromium-*/chrome-win64/chrome.exe"),
-        reverse=True,
-    )
     chrome = next((path for path in candidates if path.is_file()), None)
     if chrome is None:
         return None
@@ -324,6 +335,7 @@ def _chromium_app_command(url: str) -> list[str] | None:
         str(chrome),
         f"--app={url}",
         f"--user-data-dir={BASE / '.chromium-app'}",
+        "--remote-debugging-port=0",
         "--no-first-run",
         "--no-default-browser-check",
         "--disable-session-crashed-bubble",
