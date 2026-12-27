@@ -1,0 +1,52 @@
+name: release-windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful windows-setup workflow run ID
+        required: true
+      version:
+        description: Keepr version without the leading v
+        required: true
+        default: 1.0.4
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Keepr-Setup-Windows
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: release
+      - name: Verify installer
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          installer="release/Keepr-Setup-${VERSION}-x64.exe"
+          test -s "$installer"
+          test "$(head -c 2 "$installer")" = "MZ"
+          file "$installer"
+          stat --format='Installer size: %s bytes' "$installer"
+          (cd release && sha256sum "Keepr-Setup-${VERSION}-x64.exe" | tee SHA256SUMS.txt)
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          gh release create "v${VERSION}" \
+            "release/Keepr-Setup-${VERSION}-x64.exe" \
+            release/SHA256SUMS.txt \
+            --repo "${GITHUB_REPOSITORY}" \
+            --target main \
+            --title "Keepr ${VERSION}" \
+            --notes "Windows x64 安装版。内置 Python、Chromium 和 FFmpeg，无需配置开发环境。语音转文字模型首次使用需联网下载。"
