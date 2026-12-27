@@ -1,7 +1,7 @@
 ; Inno Setup 6 installer for Keepr (Windows x64, per-user, no admin needed).
-; Build:  ISCC.exe /DAppVersion=1.0.5 installer.iss
+; Build:  ISCC.exe /DAppVersion=1.0.6 installer.iss
 #ifndef AppVersion
-  #define AppVersion "1.0.5"
+  #define AppVersion "1.0.6"
 #endif
 
 #define MyAppName "Keepr"

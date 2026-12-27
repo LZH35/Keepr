@@ -12,12 +12,12 @@ jobs:
         run: choco install innosetup -y --no-progress
       - name: Build installer
         shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File .\packaging\windows\build.ps1 -AppVersion 1.0.5
+        run: powershell -ExecutionPolicy Bypass -File .\packaging\windows\build.ps1 -AppVersion 1.0.6
       - name: Test fresh install and running-app upgrade
         shell: powershell
         run: |
           $ErrorActionPreference = "Stop"
-          $installer = (Resolve-Path ".\release\Keepr-Setup-1.0.5-x64.exe").Path
+          $installer = (Resolve-Path ".\release\Keepr-Setup-1.0.6-x64.exe").Path
           $appDir = Join-Path $env:LOCALAPPDATA "Programs\Keepr"
           $p = Start-Process -FilePath $installer `
             -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' `
@@ -36,6 +36,23 @@ jobs:
               Start-Sleep -Seconds 1
             }
             if (-not $ready) { throw "Installed app did not become ready" }
+            Invoke-RestMethod -Method Post `
+              -Uri "http://127.0.0.1:8766/api/qrstart" `
+              -ContentType "application/json" -Body '{"refresh":false}' | Out-Null
+            $qrReady = $false
+            for ($i = 0; $i -lt 45; $i++) {
+              $qr = Invoke-RestMethod -Uri "http://127.0.0.1:8766/api/qrstatus" -TimeoutSec 3
+              if ($qr.status -eq "scanning" -and $qr.qrimg) {
+                $qrReady = $true
+                break
+              }
+              if ($qr.status -in @("failed", "closed", "timeout")) {
+                throw "QR login failed: $($qr.message)"
+              }
+              Start-Sleep -Seconds 1
+            }
+            if (-not $qrReady) { throw "QR code did not become ready" }
+            Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:8766/api/qrcancel" | Out-Null
             $p = Start-Process -FilePath $installer `
               -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' `
               -Wait -PassThru
@@ -48,5 +65,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Keepr-Setup-Windows
-          path: release\Keepr-Setup-1.0.5-x64.exe
+          path: release\Keepr-Setup-1.0.6-x64.exe
           retention-days: 3

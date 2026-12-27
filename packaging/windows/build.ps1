@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
   [string]$PythonVersion = "3.12.10",
-  [string]$AppVersion = "1.0.5",
+  [string]$AppVersion = "1.0.6",
   [switch]$WithASRModels,
   [string]$WhisperModel = "large-v3-turbo",
   [switch]$NoInstaller

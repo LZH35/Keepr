@@ -1195,7 +1195,10 @@ def run_qr_login(visible: bool = False, generation: int = 0,
                     else:
                         frame = vb.page.screenshot(type="jpeg", quality=78, timeout=6000)
                 except Exception:  # noqa: BLE001
-                    return
+                    try:
+                        frame = vb.page.screenshot(type="jpeg", quality=78, timeout=6000)
+                    except Exception:  # noqa: BLE001
+                        return
                 with _qr_frame_lock:
                     if generation == _qr_generation:
                         _qr_frame = frame
@@ -1312,10 +1315,11 @@ def run_qr_login(visible: bool = False, generation: int = 0,
             try:
                 def _only_passport(route):
                     req = route.request
-                    passport_xhr = (req.resource_type in ("xhr", "fetch")
-                                    and "/passport/" not in req.url)
+                    auth_request = any(part in req.url for part in
+                                       ("/passport/", "/get_qrcode", "/check_qrconnect"))
+                    passport_xhr = (req.resource_type in ("xhr", "fetch") and not auth_request)
                     login_image = (req.resource_type == "image"
-                                   and "/passport/" not in req.url and "qrcode" not in req.url.lower())
+                                   and not auth_request and "qrcode" not in req.url.lower())
                     if (not allow_extra_fetch
                             and ((embedded and (passport_xhr or login_image
                                                 or req.resource_type in ("media", "font")))
@@ -1327,7 +1331,7 @@ def run_qr_login(visible: bool = False, generation: int = 0,
             except Exception:  # noqa: BLE001
                 pass
             try:
-                vb.page.goto("https://www.douyin.com/jingxuan",
+                vb.page.goto(LOGIN_URL,
                              wait_until=("domcontentloaded" if embedded else "commit"), timeout=30000)
             except Exception:  # noqa: BLE001
                 pass
@@ -1345,17 +1349,33 @@ def run_qr_login(visible: bool = False, generation: int = 0,
                   if (el) el.click();
                 }""")
 
-            for attempt in range(2):
+            modal_ready = False
+            modal_error = ""
+            for _ in range(6):
+                try:
+                    vb.page.wait_for_selector('#douyin_login_comp_scan_code_login_content',
+                                              state='visible', timeout=5000)
+                    modal_ready = True
+                    break
+                except Exception as exc:  # noqa: BLE001
+                    modal_error = f"{type(exc).__name__}: {str(exc)[:180]}"
                 try:
                     click_official_login()
-                    vb.page.wait_for_selector('#douyin_login_comp_scan_code_login_content',
-                                              state='visible', timeout=(8000 if attempt == 0 else 15000))
-                    _qr_set(status="scanning", modal_at=time.time(),
-                            message="请用抖音 App 扫描右侧二维码登录")
-                    break
+                except Exception as exc:  # noqa: BLE001
+                    modal_error = f"{type(exc).__name__}: {str(exc)[:180]}"
+                try:
+                    vb.page.wait_for_timeout(500)
                 except Exception:  # noqa: BLE001
-                    pass
+                    break
+            if modal_ready:
+                _qr_set(status="scanning", modal_at=time.time(), modal_error="",
+                        message="请用抖音 App 扫描右侧二维码登录")
             capture_qr_frame()
+            if not modal_ready:
+                _qr_set(status="failed", modal_error=modal_error,
+                        page_debug=qr_page_debug(vb),
+                        message="官方登录页没有显示二维码，请点击关闭后重新打开")
+                return
 
             def qr_fetch_new(vb) -> bool:
                 nonlocal qr_seen, refresh_guard, active_qr_token
@@ -1583,8 +1603,11 @@ def start_qr_login(prewarm: bool = False, refresh: bool = False) -> dict:
     global _qr_generation, _qr_cancel
     with _qr_lock:
         if _qr.get("status") in ("opening", "scanning", "scanned", "confirming"):
-            _qr_raise.set()
-            return {"started": False, "status": _qr["status"], "raised": True,
+            if refresh:
+                _qr_refresh.set()
+            else:
+                _qr_raise.set()
+            return {"started": False, "status": _qr["status"], "raised": not refresh,
                     "refreshed": refresh}
         _qr_refresh.clear()
         _qr_generation += 1
@@ -1595,8 +1618,8 @@ def start_qr_login(prewarm: bool = False, refresh: bool = False) -> dict:
     previous_cancel.set()
     _clear_qr_browser()
     _qr_set(status="opening", mode="embedded", message="正在右侧加载抖音官方登录页…",
-            started_at=time.time(), page_at=None, nav_at=None, modal_at=None, simplified_at=None,
-            qrimg="", qr_at=None, poll_status="", poll_at=None, poll_debug={},
+            started_at=time.time(), page_at=None, nav_at=None, modal_at=None, modal_error="",
+            simplified_at=None, qrimg="", qr_at=None, poll_status="", poll_at=None, poll_debug={},
             active_token_debug="", qr_response_at=None,
             page_debug={}, page_debug_at=None,
             scanned_at=None, confirmed_at=None, confirming_at=None, redirected_at=None,
