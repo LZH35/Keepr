@@ -19,8 +19,10 @@ jobs:
           $ErrorActionPreference = "Stop"
           $installer = (Resolve-Path ".\release\Keepr-Setup-1.0.5-x64.exe").Path
           $appDir = Join-Path $env:LOCALAPPDATA "Programs\Keepr"
-          & $installer /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-          if ($LASTEXITCODE -ne 0) { throw "Fresh install failed: $LASTEXITCODE" }
+          $p = Start-Process -FilePath $installer `
+            -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' `
+            -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Fresh install failed: $($p.ExitCode)" }
           $pythonw = Join-Path $appDir "runtime\pythonw.exe"
           $launcher = Join-Path $appDir "app\launcher.py"
           Start-Process -FilePath $pythonw -ArgumentList ('"{0}"' -f $launcher) -WorkingDirectory $appDir
@@ -34,8 +36,10 @@ jobs:
               Start-Sleep -Seconds 1
             }
             if (-not $ready) { throw "Installed app did not become ready" }
-            & $installer /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-            if ($LASTEXITCODE -ne 0) { throw "Running-app upgrade failed: $LASTEXITCODE" }
+            $p = Start-Process -FilePath $installer `
+              -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' `
+              -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "Running-app upgrade failed: $($p.ExitCode)" }
             if (-not (Test-Path (Join-Path $appDir "runtime\libcrypto-3.dll"))) { throw "Runtime DLL missing after upgrade" }
             Write-Host "Fresh install and running-app upgrade passed."
           } finally {

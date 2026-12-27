@@ -338,6 +338,7 @@ def _chromium_app_command(url: str) -> list[str] | None:
         "--remote-debugging-port=0",
         "--no-first-run",
         "--no-default-browser-check",
+        "--disable-infobars",
         "--disable-session-crashed-bubble",
         "--window-size=1440,960",
     ]

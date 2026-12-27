@@ -14975,7 +14975,8 @@ function pfDraw() {
   const nSent = users.filter(u => (u.submitted_ts || 0) > 0).length;
 
   $('#pfMeta').innerHTML = `抖音 · 共 <b>${users.length}</b> 位 · 上次同步 <b>${pfAgo(d.ts)}</b>`
-    + (d.refreshing ? ' · <span style="color:#b45309">正在扫描关注列表…</span>' : '');
+    + (d.refreshing ? ' · <span style="color:#b45309">正在扫描关注列表…</span>' : '')
+    + (d.err ? ` · <span style="color:var(--err)">同步失败：${esc(d.err)}</span>` : '');
   $('#pfCn').textContent = users.length;
   $('#pfCnNew').textContent = nNew;
   $('#pfCnNever').textContent = users.length - nSent;
@@ -14984,7 +14985,7 @@ function pfDraw() {
   const box = $('#pfList');
   let html = '';
   if (!list.length) {
-    html = '<div class="pfempty">没有匹配的人</div>';
+    html = `<div class="pfempty">${d.err ? '抖音暂时没有返回关注人，请稍后重试。' : '没有匹配的人'}</div>`;
   } else if (PF.chip === 'gone') {
     html = list.map(u => pfRow(u, true)).join('');
   } else if (PF.chip === '' && PF.sort === 'recent' && !PF.q) {

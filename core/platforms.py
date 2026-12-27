@@ -630,7 +630,8 @@ class _KeptBrowser:
             if pw is None:
                 raise PlatformError("浏览器线程还没就绪")
             kw = {"headless": True,
-                  "args": ["--mute-audio", "--disable-blink-features=AutomationControlled"]}
+                  "args": ["--mute-audio", "--disable-blink-features=AutomationControlled",
+                           "--disable-infobars"]}
             exe = _chromium_exe()
             if exe:
                 kw["executable_path"] = exe
@@ -1217,7 +1218,7 @@ def _open_chromium(size: tuple[int, int], start_url: str, proxy: str = "",
     try:
         exe = _chromium_exe()
         kw = {"headless": bool(headless), "args": ["--disable-blink-features=AutomationControlled",
-                                          "--hide-crash-restore-bubble"]}
+                                          "--disable-infobars", "--hide-crash-restore-bubble"]}
         if exe:
             kw["executable_path"] = exe
         if profile_dir:
@@ -2152,6 +2153,71 @@ def dy_works_via_browser(sec_uid: str, cookie: str = "", want: int = 0,
             raise PlatformError(f"浏览器兜底没读到作品（{str(last_err)[:80]}）")
         raise PlatformError("浏览器兜底也没读到作品（主页可能要登录，或作者设了隐私）")
     return list(items.values())
+
+def dy_following_via_browser(sec_uid: str, cookie: str = "", total: int = 0,
+                             proxy: str = "") -> list[dict]:
+    return _pw_call(_dy_following_via_browser_inner, sec_uid, cookie, total, proxy)
+
+
+def _dy_following_via_browser_inner(sec_uid: str, cookie: str = "", total: int = 0,
+                                    proxy: str = "") -> list[dict]:
+    users: dict[str, dict] = {}
+    responses = [0]
+
+    def on_resp(resp) -> None:
+        if "/aweme/v1/web/user/following/list/" not in (resp.url or ""):
+            return
+        responses[0] += 1
+        try:
+            data = resp.json()
+        except Exception:  # noqa: BLE001
+            return
+        for user in (data or {}).get("followings") or []:
+            if not isinstance(user, dict):
+                continue
+            uid = str(user.get("uid") or user.get("sec_uid") or "")
+            if uid:
+                users[uid] = user
+
+    with _KeptBrowser() as browser:
+        ctx = browser.new_context(user_agent=UA, viewport={"width": 1440, "height": 900},
+                                  proxy={"server": proxy} if proxy else None)
+        try:
+            if cookie:
+                ctx.add_cookies(_cookie_list(cookie, ".douyin.com"))
+            page = ctx.new_page()
+            page.on("response", on_resp)
+            page.goto(f"https://www.douyin.com/user/{sec_uid}", wait_until="domcontentloaded",
+                      timeout=45000)
+            target = page.locator(
+                "xpath=//*[normalize-space(text())='关注' and not(ancestor::a)]").last
+            target.wait_for(state="visible", timeout=15000)
+            target.click(timeout=5000)
+            for _ in range(40):
+                page.wait_for_timeout(250)
+                if users or responses[0]:
+                    break
+            stable = 0
+            for _ in range(120):
+                if total and len(users) >= total:
+                    break
+                before = len(users)
+                page.mouse.move(720, 520)
+                page.mouse.wheel(0, 1100)
+                page.wait_for_timeout(700)
+                if len(users) == before:
+                    stable += 1
+                    if stable >= 4:
+                        break
+                else:
+                    stable = 0
+        finally:
+            ctx.close()
+
+    if not users:
+        raise PlatformError("抖音网页接口返回了空关注列表")
+    return list(users.values())
+
 
 def dy_guess(cookie: str = "", pages: int = 3, proxy: str = "") -> dict:
     """抖音「猜你想看」：打开推荐页，听 /aweme/v2/web/module/feed（推荐流）的 aweme_list。

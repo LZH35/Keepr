@@ -11752,10 +11752,10 @@ def following_users(platform: str, offset: int = 0, count: int = 50,
         sec = me.get("sec_uid") or ""
         if not sec:
             raise dy.DouyinError("抖音还没登录：先去「下载」页扫码登录")
-        d = _web_get_json(
-            f"user/following/list/?{WEB_COMMON}&sec_user_id={sec}"
-            f"&offset={max(0, offset)}&count={max(10, min(100, count))}&max_time=0"
-        )
+        try:
+            d = _following_page(sec, me.get("uid"), offset=offset, count=count)
+        except Exception:  # noqa: BLE001
+            d = {}
         seen, users = set(), []
         for u in d.get("followings") or []:
             uid = str(u.get("uid") or u.get("sec_uid") or "")
@@ -11889,6 +11889,25 @@ def _load_follow_all() -> None:
     FOLLOW_ALL["ts"] = float(d.get("ts") or 0)
 
 
+def _following_page(sec_uid: str, user_id="", offset: int = 0, count: int = 20,
+                    max_time: int = 0) -> dict:
+    params = dict(dy.BASE_PARAMS)
+    params.update({
+        "user_id": str(user_id or ""),
+        "sec_user_id": sec_uid,
+        "offset": str(max(0, int(offset))),
+        "min_time": "0",
+        "max_time": str(max(0, int(max_time))),
+        "count": str(max(10, min(100, int(count)))),
+        "source_type": "4",
+        "gps_access": "0",
+        "address_book_access": "0",
+        "is_top": "1",
+    })
+    referer = f"https://www.douyin.com/user/{sec_uid}"
+    return get_client().get_json(f"{FOLLOW_API}/user/following/list/", params, referer=referer)
+
+
 def _follow_all_fetch() -> dict:
     me = _web_get_json(f"user/profile/self/?{WEB_COMMON}").get("user") or {}
     sec = me.get("sec_uid") or ""
@@ -11896,7 +11915,6 @@ def _follow_all_fetch() -> dict:
         raise dy.DouyinError("抖音还没登录：先去「下载」页扫码登录，才能读关注列表")
 
     total = int(me.get("following_count") or 0)
-    base = f"user/following/list/?{WEB_COMMON}&sec_user_id={sec}&offset=0&count=20"
     now = int(time.time())
 
     # 上次的数据拿来对照：谁是新关注的、谁掉粉涨粉、备注和任务记录要留着
@@ -11908,18 +11926,8 @@ def _follow_all_fetch() -> dict:
     baseline = int(old.get("baseline") or 0) or now   # 第一次跑 = 建立基线，不给所有人打「新」
 
     users: dict[str, dict] = {}
-    cursor, step, pages = 0, 3600, 0
-    while pages < 240:
-        pages += 1
-        try:
-            d = _web_get_json(f"{base}&max_time={cursor}")
-        except Exception as exc:  # noqa: BLE001
-            if pages == 1:
-                raise dy.DouyinError(f"读取关注列表失败：{str(exc)[:80]}") from exc
-            break
-        rows = d.get("followings") or []
-        if not rows:
-            break
+
+    def take_rows(rows: list[dict]) -> int:
         fresh = 0
         for u in rows:
             uid = str(u.get("uid") or u.get("sec_uid") or "")
@@ -11955,6 +11963,19 @@ def _follow_all_fetch() -> dict:
                 "submitted_ts": int(p.get("submitted_ts") or 0),
                 "submit_count": int(p.get("submit_count") or 0),
             }
+        return fresh
+
+    cursor, step, pages = 0, 3600, 0
+    while pages < 240:
+        pages += 1
+        try:
+            d = _following_page(sec, me.get("uid"), count=20, max_time=cursor)
+        except Exception:  # noqa: BLE001
+            break
+        rows = d.get("followings") or []
+        if not rows:
+            break
+        fresh = take_rows(rows)
         mt = int(d.get("max_time") or 0)
         if not d.get("has_more") or not mt:
             break
@@ -11967,6 +11988,15 @@ def _follow_all_fetch() -> dict:
             step = min(max(step * 4, 3600), 7 * 86400)
             cursor = max(0, mt - step)
         time.sleep(0.25)
+
+    if not users and total:
+        try:
+            rows = pf.dy_following_via_browser(sec, _dy_cookie_now(), total=total,
+                                              proxy=dy_active_proxy())
+            take_rows(rows)
+            pages = max(pages, (len(rows) + 19) // 20)
+        except Exception as exc:  # noqa: BLE001
+            raise dy.DouyinError("抖音网页暂时未返回关注人，账号登录状态仍有效，请稍后重试") from exc
 
     items = sorted(users.values(), key=lambda x: -x["follower_count"])
 
@@ -12037,6 +12067,7 @@ def _follow_all_refresh() -> None:
 
 def _follow_all_view(data: dict, age: float, refreshing: bool, err: str) -> dict:
     out = dict(data)
+    out["logged_in"] = True
     out["age"] = int(max(0, age))
     out["refreshing"] = bool(refreshing)
     out["stale"] = age >= FOLLOW_ALL_TTL
@@ -12049,7 +12080,7 @@ def following_all(force: bool = False, wait: bool = True) -> dict:
 
     force：用户点了「刷新」；距离上次不足 FOLLOW_ALL_MIN 秒就忽略，避免连点打爆接口。
     """
-    if not _cookie:
+    if not _dy_cookie_now():
         return {"logged_in": False, "users": [], "gone": [], "ts": 0,
                 "refreshing": False, "age": 0, "stale": False, "err": ""}
     with FOLLOW_ALL_LOCK:
@@ -12079,7 +12110,7 @@ def following_all(force: bool = False, wait: bool = True) -> dict:
         busy = FOLLOW_ALL["busy"]
         age = time.time() - FOLLOW_ALL["ts"] if FOLLOW_ALL["ts"] else 0.0
     if data is None:
-        raise dy.DouyinError(err or "读取关注列表失败，稍后再试")
+        data = {"users": [], "gone": [], "total": 0, "fetched": 0, "pages": 0, "ts": 0}
     return _follow_all_view(data, age, busy, err)
 
 
